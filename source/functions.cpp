@@ -377,7 +377,7 @@ void docAppointManagement(std::shared_ptr<Doctor>& doctor, std::vector<std::shar
 			std::cout << "This doctor does not have appointments." << '\n';
 		else
 			doctor->writeAppoints();
-		std::cout << "1 - add appointment\n2 - add patient to appointment\n3 - delete appointment\n4 - cancel\n";
+		std::cout << "1 - add appointment\n2 - add patient to appointment\n3 - delete appointment\n4 - sort appointments\n5 - cancel\n";
 		std::cin >> choice;
 		switch (choice) {
 		case 1: {
@@ -414,6 +414,9 @@ void docAppointManagement(std::shared_ptr<Doctor>& doctor, std::vector<std::shar
 			doctor->delAppoint(appoints, num);
 			break;
 		case 4:
+			doctor->sortAppoints();
+			break;
+		case 5:
 			return;
 		default:
 			break;

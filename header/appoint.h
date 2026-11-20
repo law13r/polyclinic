@@ -38,8 +38,10 @@ public:
 	}
 
 	auto operator<=>(const Appoint& other) const {
-		if (doctor != other.doctor || patient != other.patient || date != other.date)
+		if (doctor != other.doctor || patient != other.patient)
 			throw IncomparableAppointmentsException("Nothing to compare\n");
+		if (auto cmp = date <=> other.date; cmp != 0)
+			return cmp;
 		return time <=> other.time;
 	}
 

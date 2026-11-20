@@ -25,6 +25,7 @@ public:
 	virtual bool hasNoAppoints() const;
 	virtual void writeAppoints() const;
 	virtual void delAppoint(std::vector<std::shared_ptr<Appoint>>&, int);
+	void sortAppoints();
 
 	friend std::ostream& operator<<(std::ostream& os, const Person& person) {
 		os << "Name: " << person.name << " Phone: " << person.phone;

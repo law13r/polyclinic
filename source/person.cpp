@@ -68,6 +68,13 @@ void Person::delAppoint(std::vector<std::shared_ptr<Appoint>>& list, int num) {
 	return;
 }
 
+void Person::sortAppoints() {
+	std::sort(appoints.begin(), appoints.end(), [](const std::shared_ptr<Appoint>& a, const std::shared_ptr<Appoint>& b) {
+		return *a < *b;
+		}
+	);
+}
+
 Person& Person::operator+=(std::shared_ptr<Appoint> appoint) {
 	if (appoint == nullptr)
 		return *this;
