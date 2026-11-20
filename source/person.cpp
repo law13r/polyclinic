@@ -69,7 +69,7 @@ void Person::delAppoint(std::vector<std::shared_ptr<Appoint>>& list, int num) {
 }
 
 void Person::sortAppoints() {
-	std::sort(appoints.begin(), appoints.end(), [](const std::shared_ptr<Appoint>& a, const std::shared_ptr<Appoint>& b) {
+	std::ranges::sort(appoints, [](const std::shared_ptr<Appoint>& a, const std::shared_ptr<Appoint>& b) {
 		return *a < *b;
 		}
 	);
