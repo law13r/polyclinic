@@ -28,6 +28,19 @@ void Doctor::setOffice(std::string_view nOffice) {
 	return;
 }
 
+std::string Doctor::getType() const {
+	return "Doctor";
+}
+
+void Doctor::printInfo(std::ostream& os) const {
+	Person::printInfo(os);
+	os << "    speciality: " << speciality << ", office: " << office << '\n';
+}
+
+int Doctor::calculateBusyMinutes() const {
+	return static_cast<int>(bookedAppointsCount()) * CONSULTATION_MINUTES;
+}
+
 bool Doctor::hasPatient(const int& num) {
 	if (appoints[num]->hasPatient())
 		return true;

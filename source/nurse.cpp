@@ -34,6 +34,26 @@ bool Nurse::hasDoctor() const {
 	return !connectedDoc.expired();
 }
 
+std::string Nurse::getType() const {
+	return "Nurse";
+}
+
+void Nurse::printInfo(std::ostream& os) const {
+	Person::printInfo(os);
+	os << "    office: " << office << ", doctor: ";
+	if (auto doctor = connectedDoc.lock())
+		os << doctor->getName() << '\n';
+	else
+		os << "none\n";
+}
+
+int Nurse::calculateBusyMinutes() const {
+	int minutes = static_cast<int>(bookedAppointsCount()) * PROCEDURE_MINUTES;
+	if (auto doctor = connectedDoc.lock())
+		minutes += static_cast<int>(doctor->bookedAppointsCount()) * ASSIST_MINUTES;
+	return minutes;
+}
+
 void Nurse::setPatient(const int& num, std::shared_ptr<Patient> patient) {
 	if (num < 0 || num >= appoints.size() || appoints[num]->hasPatient())
 		return;

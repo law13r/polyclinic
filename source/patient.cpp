@@ -14,6 +14,19 @@ std::string Patient::getDoB() const {
 	return doB;
 }
 
+std::string Patient::getType() const {
+	return "Patient";
+}
+
+void Patient::printInfo(std::ostream& os) const {
+	Person::printInfo(os);
+	os << "    date of birth: " << doB << '\n';
+}
+
+int Patient::calculateBusyMinutes() const {
+	return static_cast<int>(appoints.size()) * VISIT_MINUTES;
+}
+
 void Patient::setDoB(std::string_view nDoB) {
 	doB = nDoB;
 	return;

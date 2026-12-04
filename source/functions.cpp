@@ -1,12 +1,13 @@
 #include "lab.h"
 #include "patient.h"
 #include "doctor.h"
+#include "nurse.h"
 #include "appoint.h"
 
 void mainMenu(std::vector<std::shared_ptr<Patient>>& patients, std::vector<std::shared_ptr<Doctor>>& doctors, std::vector<std::shared_ptr<Appoint>>& appoints) {
 	int choice;
 	while (true) {
-		std::cout << "\t\tPolyclinic\n1 - sign in as patient\n2 - sign in as doctor\n3 - sign in as admin\n4 - quit program\n";
+		std::cout << "\t\tPolyclinic\n1 - sign in as patient\n2 - sign in as doctor\n3 - sign in as admin\n4 - polymorphism demo\n5 - quit program\n";
 		std::cin >> choice;
 		switch (choice) {
 		case 1:
@@ -19,6 +20,9 @@ void mainMenu(std::vector<std::shared_ptr<Patient>>& patients, std::vector<std::
 			adminMenu(patients, doctors, appoints);
 			break;
 		case 4:
+			polymorphismDemo();
+			break;
+		case 5:
 			return;
 		default:
 			break;
@@ -94,7 +98,7 @@ void doctorsManagement(std::vector<std::shared_ptr<Doctor>>& doctors, std::vecto
 			std::cout << "Enter object number from the list: ";
 			std::cin >> index;
 		} while (index < 1 || index > static_cast<int>(doctors.size()));
-		docAppointManagement(doctors[index], patients, appoints);
+		docAppointManagement(doctors[--index], patients, appoints);
 		break;
 	case 5:
 		break;
@@ -474,4 +478,94 @@ bool phoneisValid(std::string_view phone) {
 
 bool appointsOverlap(const Appoint& needle, const std::vector<std::shared_ptr<Appoint>>& haystack) {
 	return std::ranges::any_of(haystack, [&](const auto& ptr) {return needle == *ptr; });
+}
+
+// ===================== Polymorphism demonstration =====================
+
+namespace {
+	// Knows nothing about Doctor/Nurse/Patient: works through a reference to the base class,
+	// the overridden printInfo() of the actual type is chosen at run time.
+	void showInfo(const Person& person) {
+		person.printInfo(std::cout);
+	}
+
+	// Creates objects of three different derived types and returns them as pointers to the base class.
+	std::vector<std::shared_ptr<Person>> createDemoPeople() {
+		auto bykov = std::make_shared<Doctor>(1, "Bykov Andrei Evgenievich", "therapist", "67", "80298870994");
+		auto lobanov = std::make_shared<Doctor>(2, "Lobanov Semyon Semyonovich", "surgeon", "42", "80333333333");
+		auto nurse = std::make_shared<Nurse>(3, "Ivanova Anna Petrovna", "67", "80291112233", bykov);
+		auto oleg = std::make_shared<Patient>(4, "Mongol Oleg Vitalievich", "12.02.2009", "80293336769");
+		auto valerii = std::make_shared<Patient>(5, "Zhmyshenko Valerii Albertovich", "04.05.1945", "80331422888");
+
+		// Dr. Bykov: three slots, two of them are booked.
+		auto a1 = std::make_shared<Appoint>(bykov, oleg, "10.12.2026", "09:00");
+		auto a2 = std::make_shared<Appoint>(bykov, valerii, "10.12.2026", "09:30");
+		auto a3 = std::make_shared<Appoint>(bykov, "10.12.2026", "10:00");
+		*bykov += a1;
+		*bykov += a2;
+		*bykov += a3;
+		*oleg += a1;
+		*valerii += a2;
+
+		// Dr. Lobanov: one booked appointment.
+		auto a4 = std::make_shared<Appoint>(lobanov, valerii, "11.12.2026", "12:00");
+		*lobanov += a4;
+		*valerii += a4;
+
+		// The nurse has one procedure of her own (prescribed by Dr. Bykov).
+		auto a5 = std::make_shared<Appoint>(bykov, oleg, "10.12.2026", "10:30");
+		*nurse += a5;
+		*oleg += a5;
+
+		// Objects of different types in one collection of pointers to the base class.
+		return { bykov, oleg, nurse, lobanov, valerii };
+	}
+}
+
+void polymorphismDemo() {
+	// Requirements checked by the compiler: Person is abstract and has a virtual destructor.
+	// Person person{ 1 };   // would not compile: cannot instantiate an abstract class
+	static_assert(std::is_abstract_v<Person>, "Person must be abstract");
+	static_assert(std::has_virtual_destructor_v<Person>, "Person must have a virtual destructor");
+
+	std::cout << "\n\t\tPolymorphism demo\n";
+
+	// Non-owning observers: used at the end to check that every object was destroyed.
+	std::vector<std::weak_ptr<Person>> observers;
+	{
+		std::vector<std::shared_ptr<Person>> people = createDemoPeople();
+		observers.assign(people.begin(), people.end());
+
+		std::cout << "\n1. Virtual calls through pointers to the base class:\n";
+		for (const auto& person : people) {
+			const int minutes = person->calculateBusyMinutes();   // the result depends on the actual type
+			std::cout << std::left << std::setw(9) << person->getType()
+				<< std::setw(34) << person->getName()
+				<< "busy: " << std::right << std::setw(3) << minutes << " min\n";
+		}
+
+		std::cout << "\n2. Virtual call through a reference to the base class:\n";
+		for (const auto& person : people)
+			showInfo(*person);
+
+		std::cout << "\n3. Busy minutes grouped by the actual type:\n";
+		std::map<std::string, int> minutesByType;
+		for (const auto& person : people)
+			minutesByType[person->getType()] += person->calculateBusyMinutes();
+		for (const auto& [type, minutes] : minutesByType)
+			std::cout << std::left << std::setw(9) << type << minutes << " min\n";
+
+		std::cout << "\n4. Object lifetime:\n";
+		auto nurseIt = std::ranges::find_if(people, [](const auto& person) { return person->getType() == "Nurse"; });
+		if (nurseIt != people.end()) {
+			std::weak_ptr<Person> removed = *nurseIt;
+			people.erase(nurseIt);   // the last owner is gone: the Nurse object is destroyed right here
+			std::cout << "Nurse removed from the collection, object destroyed: " << (removed.expired() ? "yes" : "no") << '\n';
+		}
+		std::cout << "Leaving the scope, collection owns " << people.size() << " objects...\n";
+	}
+
+	const auto alive = std::ranges::count_if(observers, [](const auto& observer) { return !observer.expired(); });
+	std::cout << "Objects still alive after the scope: " << alive << " of " << observers.size() << '\n';
+	std::cout << std::right << '\n';
 }

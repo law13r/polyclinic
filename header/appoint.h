@@ -8,8 +8,13 @@ class Appoint {
 private:
 	std::string date;
 	std::string time;
-	std::shared_ptr<Doctor> doctor;
-	std::shared_ptr<Patient> patient;
+	// weak_ptr: the appointment only refers to the doctor and the patient, it does not own them.
+	// Doctor/Patient own their appointments (shared_ptr), so shared_ptr here would create
+	// a reference cycle and the objects would never be destroyed.
+	std::weak_ptr<Doctor> doctor;
+	std::weak_ptr<Patient> patient;
+
+	bool sameParticipants(const Appoint& other) const;
 public:
 	Appoint(std::shared_ptr<Doctor>, std::shared_ptr<Patient>, const std::string&, const std::string&);
 	Appoint(std::shared_ptr<Doctor>, const std::string&, const std::string&);
@@ -26,6 +31,10 @@ public:
 	void setTime(std::string_view);
 
 	bool hasPatient() const;
+
+	// Chronological comparison by date and time only, participants are ignored.
+	// Unlike operator<=> it never throws; a date/time that cannot be parsed goes after all valid ones.
+	std::strong_ordering compareByTime(const Appoint& other) const;
 	
 	friend std::ostream& operator<<(std::ostream& os, const Appoint& appoint) {
 		os << appoint.date << ' ' << appoint.time;
@@ -38,7 +47,7 @@ public:
 	}
 
 	auto operator<=>(const Appoint& other) const {
-		if (doctor != other.doctor || patient != other.patient)
+		if (!sameParticipants(other))
 			throw IncomparableAppointmentsException("Nothing to compare\n");
 		if (auto cmp = date <=> other.date; cmp != 0)
 			return cmp;
@@ -46,7 +55,7 @@ public:
 	}
 
 	bool operator==(const Appoint& other) const {
-		if (doctor != other.doctor || patient != other.patient || date != other.date)
+		if (!sameParticipants(other) || date != other.date)
 			return false;
 		return time == other.time;
 	}
