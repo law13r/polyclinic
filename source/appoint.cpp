@@ -7,15 +7,7 @@ namespace {
 	TimeKey makeTimeKey(const std::string& date, const std::string& time) {
 		std::istringstream dateStream{ date };
 		std::istringstream timeStream{ time };
-		int day = 0;
-		int month = 0;
-		int year = 0;
-		int hour = 0;
-		int minute = 0;
-		char dot1 = 0;
-		char dot2 = 0;
-		char colon = 0;
-		if (dateStream >> day >> dot1 >> month >> dot2 >> year && dot1 == '.' && dot2 == '.' && dateStream.eof()
+		if (auto [day, month, year, hour, minute, dot1, dot2, colon] = std::tuple<int, int, int, int, int, char, char, char>{}; dateStream >> day >> dot1 >> month >> dot2 >> year && dot1 == '.' && dot2 == '.' && dateStream.eof()
 			&& timeStream >> hour >> colon >> minute && colon == ':' && timeStream.eof())
 			return { year, month, day, hour, minute };
 		const int last = std::numeric_limits<int>::max();
