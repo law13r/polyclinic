@@ -2,15 +2,19 @@
 #include <array>
 
 namespace {
-	// {year, month, day, hour, minute}: comparing the arrays element by element gives chronological order.
-	// (Comparing the "dd.mm.yyyy" strings as text would order by day first, then month, then year.)
 	using TimeKey = std::array<int, 5>;
 
 	TimeKey makeTimeKey(const std::string& date, const std::string& time) {
 		std::istringstream dateStream{ date };
 		std::istringstream timeStream{ time };
-		int day = 0, month = 0, year = 0, hour = 0, minute = 0;
-		char dot1 = 0, dot2 = 0, colon = 0;
+		int day = 0;
+		int month = 0;
+		int year = 0;
+		int hour = 0;
+		int minute = 0;
+		char dot1 = 0;
+		char dot2 = 0;
+		char colon = 0;
 		if (dateStream >> day >> dot1 >> month >> dot2 >> year && dot1 == '.' && dot2 == '.' && dateStream.eof()
 			&& timeStream >> hour >> colon >> minute && colon == ':' && timeStream.eof())
 			return { year, month, day, hour, minute };
