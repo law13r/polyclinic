@@ -44,3 +44,4 @@ std::shared_ptr<Patient> findPatient(std::vector<std::shared_ptr<Patient>>&, int
 bool phoneisValid(std::string_view);
 bool appointsOverlap(const Appoint&, const std::vector<std::shared_ptr<Appoint>>&);
 void polymorphismDemo();
+void collectionDemo();

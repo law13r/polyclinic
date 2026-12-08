@@ -3,11 +3,12 @@
 #include "doctor.h"
 #include "nurse.h"
 #include "appoint.h"
+#include "collection.h"
 
 void mainMenu(std::vector<std::shared_ptr<Patient>>& patients, std::vector<std::shared_ptr<Doctor>>& doctors, std::vector<std::shared_ptr<Appoint>>& appoints) {
 	int choice;
 	while (true) {
-		std::cout << "\t\tPolyclinic\n1 - sign in as patient\n2 - sign in as doctor\n3 - sign in as admin\n4 - polymorphism demo\n5 - quit program\n";
+		std::cout << "\t\tPolyclinic\n1 - sign in as patient\n2 - sign in as doctor\n3 - sign in as admin\n4 - polymorphism demo\n5 - collection demo\n6 - quit program\n";
 		std::cin >> choice;
 		switch (choice) {
 		case 1:
@@ -23,6 +24,9 @@ void mainMenu(std::vector<std::shared_ptr<Patient>>& patients, std::vector<std::
 			polymorphismDemo();
 			break;
 		case 5:
+			collectionDemo();
+			break;
+		case 6:
 			return;
 		default:
 			break;
@@ -516,41 +520,144 @@ namespace {
 void polymorphismDemo() {
 	static_assert(std::is_abstract_v<Person>, "Person must be abstract");
 	static_assert(std::has_virtual_destructor_v<Person>, "Person must have a virtual destructor");
-
 	std::cout << "\n\t\tPolymorphism demo\n";
-
 	std::vector<std::weak_ptr<Person>> observers;
 	{
 		std::vector<std::shared_ptr<Person>> people = createDemoPeople();
 		observers.assign(people.begin(), people.end());
-
-		std::cout << "\n1. Virtual calls through pointers to the base class:\n";
 		for (const auto& person : people) {
 			const int minutes = person->calculateBusyMinutes();
 			std::cout << std::format("{:<9}{:<34}busy: {:>3} min\n", person->getType(), person->getName(), minutes);
 		}
+	}
+}
 
-		std::cout << "\n2. Virtual call through a reference to the base class:\n";
-		for (const auto& person : people)
-			showInfo(*person);
-
-		std::cout << "\n3. Busy minutes grouped by the actual type:\n";
-		std::map < std::string, int, std::less<> > minutesByType;
-		for (const auto& person : people)
-			minutesByType[person->getType()] += person->calculateBusyMinutes();
-		for (const auto& [type, minutes] : minutesByType)
-			std::cout << std::format("{:<9}{} min\n", type, minutes);
-
-		std::cout << "\n4. Object lifetime:\n";
-		if (auto nurseIt = std::ranges::find_if(people, [](const auto& person) { return person->getType() == "Nurse"; }); nurseIt != people.end()) {
-			std::weak_ptr<Person> removed = *nurseIt;
-			people.erase(nurseIt);
-			std::cout << "Nurse removed from the collection, object destroyed: " << (removed.expired() ? "yes" : "no") << '\n';
-		}
-		std::cout << "Leaving the scope, collection owns " << people.size() << " objects...\n";
+namespace {
+	void printTitle(const std::string& title) {
+		std::cout << "\n\t" << title << '\n';
 	}
 
-	const auto alive = std::ranges::count_if(observers, [](const auto& observer) { return !observer.expired(); });
-	std::cout << "Objects still alive after the scope: " << alive << " of " << observers.size() << '\n';
-	std::cout << '\n';
+	int birthYear(const Patient& patient) {
+		const std::string dob = patient.getDoB();
+		return std::stoi(dob.substr(dob.rfind('.') + 1));
+	}
+
+	void doctorsCollectionDemo() {
+		printTitle("Collection<std::shared_ptr<Doctor>>: whole interface");
+		Collection<std::shared_ptr<Doctor>> doctors;
+		doctors.add(std::make_shared<Doctor>(0, "Kupitman Ivan Natanovich", "venereologist", "69", "80442282828"));
+		doctors.add(std::make_shared<Doctor>(1, "Bykov Andrei Evgenievich", "therapist", "67", "80298870994"));
+		const auto lobanov = doctors.add(std::make_shared<Doctor>(2, "Lobanov Semyon Semyonovich", "therapist", "42", "80333333333"));
+
+		std::cout << "size: " << doctors.size() << ", empty: " << (doctors.empty() ? "yes" : "no") << '\n';
+		doctors.print();
+
+		std::cout << "doctors[1]: " << doctors[1]->getName() << '\n';
+		try {
+			doctors.at(10);
+		}
+		catch (const std::out_of_range& error) {
+			std::cout << "doctors.at(10): " << error.what() << '\n';
+		}
+
+		if (const auto* found = doctors.findByKey(2, &Doctor::getID))
+			std::cout << "key ID = 2: " << (*found)->getName() << '\n';
+		std::cout << "key ID = 99: " << (doctors.findByKey(99, &Doctor::getID) ? "found" : "not found") << '\n';
+
+		const auto isTherapist = [](const std::shared_ptr<Doctor>& doctor) { return doctor->getSpec() == "therapist"; };
+		if (const auto index = doctors.indexIf(isTherapist))
+			std::cout << "first therapist is at index " << *index << '\n';
+
+		const auto therapists = filter(doctors, isTherapist);
+		std::cout << "therapists: " << therapists.size() << " (custom printer)\n";
+		therapists.print(std::cout, [](std::ostream& os, const std::shared_ptr<Doctor>& doctor) {
+			os << doctor->getName() << ", office " << doctor->getOffice();
+		});
+
+		doctors.removeAt(0);
+		std::cout << "removeAt(0), left: " << doctors.size() << '\n';
+		const bool removedFirst = doctors.remove(lobanov);
+		const bool removedAgain = doctors.remove(lobanov);
+		std::cout << "remove(Lobanov): " << (removedFirst ? "removed" : "not found") << ", second try: " << (removedAgain ? "removed" : "not found") << '\n';
+
+		doctors.clear();
+		std::cout << "clear(), size: " << doctors.size() << '\n';
+		doctors.print();
+	}
+
+	void patientsCollectionDemo() {
+		printTitle("Collection<std::shared_ptr<Patient>>: the same template, another type");
+		const Collection<std::shared_ptr<Patient>> patients{
+			std::make_shared<Patient>(0, "Mongol Oleg Vitalievich", "12.02.2009", "80293336769"),
+			std::make_shared<Patient>(1, "Zhmyshenko Valerii Albertovich", "04.05.1945", "80331422888"),
+			std::make_shared<Patient>(2, "Tsal Vitalii Olegovich", "19.11.1991", "80447773456")
+		};
+		std::cout << patients;
+
+		const auto year = [](const std::shared_ptr<Patient>& patient) { return birthYear(*patient); };
+		const auto bornBefore2000 = countIf(patients, [&](const std::shared_ptr<Patient>& patient) { return year(patient) < 2000; });
+		std::cout << "born before 2000: " << bornBefore2000 << '\n';
+		std::cout << "oldest: " << (*minBy(patients, year))->getName() << '\n';
+		std::cout << "youngest: " << (*maxBy(patients, year))->getName() << '\n';
+		std::cout << "mapTo(&Patient::getName) gives a Collection<std::string>:\n" << mapTo(patients, &Patient::getName);
+	}
+
+	void appointsCollectionDemo() {
+		printTitle("Collection<Appoint>: elements stored by value");
+		const auto doctor = std::make_shared<Doctor>(1, "Bykov Andrei Evgenievich", "therapist", "67", "80298870994");
+		Collection<Appoint> schedule;
+		schedule.emplace(doctor, "10.12.2026", "10:00");
+		schedule.emplace(doctor, "10.12.2026", "09:00");
+		schedule.add(Appoint{ doctor, "11.12.2026", "08:30" });
+
+		std::ranges::sort(schedule, [](const Appoint& a, const Appoint& b) { return a.compareByTime(b) < 0; });
+		std::cout << "sorted by time (Collection works with std algorithms):\n" << schedule;
+
+		const Appoint probe{ doctor, "10.12.2026", "09:00" };
+		std::cout << "contains 10.12.2026 09:00: " << (schedule.contains(probe) ? "yes" : "no") << '\n';
+		schedule.remove(probe);
+		std::cout << "after remove:\n" << schedule;
+	}
+
+	void peopleCollectionDemo() {
+		printTitle("Collection<std::shared_ptr<Person>>: polymorphic elements");
+		Collection<std::shared_ptr<Person>> people;
+		for (const auto& person : createDemoPeople())
+			people.add(person);
+
+		people.print(std::cout, [](std::ostream& os, const std::shared_ptr<Person>& person) {
+			os << std::format("{:<9}{:<34}busy: {:>3} min", person->getType(), person->getName(), person->calculateBusyMinutes());
+			});
+		const auto doctorsCount = countIf(people, [](const std::shared_ptr<Person>& person) { return person->getType() == "Doctor"; });
+		std::cout << "doctors among them: " << doctorsCount << '\n';
+		std::cout << "busiest: " << (*maxBy(people, &Person::calculateBusyMinutes))->getName() << '\n';
+		std::cout << "least busy: " << (*minBy(people, &Person::calculateBusyMinutes))->getName() << '\n';
+	}
+
+	void builtinCollectionsDemo() {
+		printTitle("Collection<int> and Collection<std::string>: no domain at all");
+		Collection<int> numbers{ 5, 12, 7, 20, 3, 18 };
+		std::cout << numbers;
+		std::cout << "greater than 6: " << countIf(numbers, [](int n) { return n > 6; }) << '\n';
+		std::cout << "max: " << *maxBy(numbers, std::identity{}) << ", min: " << *minBy(numbers, std::identity{}) << '\n';
+		std::cout << "even numbers:\n" << filter(numbers, [](int n) { return n % 2 == 0; });
+		const auto removed = numbers.removeIf([](int n) { return n % 2 != 0; });
+		std::cout << "removeIf(odd) removed " << removed << ", left " << numbers.size() << '\n';
+
+		Collection<std::string> words{ "polyclinic", "doctor", "patient", "nurse", "appointment" };
+		const auto longWords = countIf(words, [](const std::string& word) { return word.size() > 6; });
+		std::cout << "words longer than 6 letters: " << longWords << '\n';
+		std::cout << "longest word: " << *maxBy(words, [](const std::string& word) { return word.size(); }) << '\n';
+		if (const auto index = words.indexOf("nurse"))
+			std::cout << "\"nurse\" is at index " << *index << '\n';
+	}
+}
+
+void collectionDemo() {
+	std::cout << "\n\t\tCollection demo\n";
+	doctorsCollectionDemo();
+	patientsCollectionDemo();
+	appointsCollectionDemo();
+	peopleCollectionDemo();
+	builtinCollectionsDemo();
 }

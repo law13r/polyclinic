@@ -10,7 +10,7 @@ namespace {
 		if (auto [day, month, year, hour, minute, dot1, dot2, colon] = std::tuple<int, int, int, int, int, char, char, char>{}; dateStream >> day >> dot1 >> month >> dot2 >> year && dot1 == '.' && dot2 == '.' && dateStream.eof()
 			&& timeStream >> hour >> colon >> minute && colon == ':' && timeStream.eof())
 			return { year, month, day, hour, minute };
-		const int last = std::numeric_limits<int>::max();
+		constexpr int last = std::numeric_limits<int>::max();
 		return { last, last, last, last, last };
 	}
 }

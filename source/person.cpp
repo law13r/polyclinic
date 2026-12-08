@@ -45,7 +45,6 @@ void Person::setAppoints(std::vector<std::shared_ptr<Appoint>>& appointsNew) {
 }
 
 void Person::printInfo(std::ostream& os) const {
-	// getType() is a virtual call: the label depends on the actual type of the object.
 	os << '[' << getType() << "] #" << id << ' ' << name << '\n';
 	os << "    phone: " << phone << '\n';
 	os << "    appointments: " << appoints.size() << " (booked: " << bookedAppointsCount() << ")\n";
@@ -82,9 +81,6 @@ void Person::delAppoint(std::vector<std::shared_ptr<Appoint>>& list, int num) {
 }
 
 void Person::sortAppoints() {
-	// Orders the person's schedule chronologically. operator< is not used here: it refuses to compare
-	// appointments with different participants, but one schedule normally mixes them (several patients,
-	// free slots). stable_sort keeps the original order of appointments with equal time.
 	std::ranges::stable_sort(appoints, [](const std::shared_ptr<Appoint>& a, const std::shared_ptr<Appoint>& b) {
 		return a->compareByTime(*b) < 0;
 		}

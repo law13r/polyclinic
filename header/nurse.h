@@ -27,6 +27,5 @@ public:
 
 	std::string getType() const override;
 	void printInfo(std::ostream&) const override;
-	// Own booked procedures plus assisting the connected doctor at each of his booked appointments.
 	int calculateBusyMinutes() const override;
 };

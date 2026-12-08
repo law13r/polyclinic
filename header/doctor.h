@@ -23,6 +23,5 @@ public:
 
 	std::string getType() const override;
 	void printInfo(std::ostream&) const override;
-	// Every booked appointment is a consultation of fixed length.
 	int calculateBusyMinutes() const override;
 };

@@ -8,9 +8,6 @@ class Appoint {
 private:
 	std::string date;
 	std::string time;
-	// weak_ptr: the appointment only refers to the doctor and the patient, it does not own them.
-	// Doctor/Patient own their appointments (shared_ptr), so shared_ptr here would create
-	// a reference cycle and the objects would never be destroyed.
 	std::weak_ptr<Doctor> doctor;
 	std::weak_ptr<Patient> patient;
 
@@ -32,8 +29,6 @@ public:
 
 	bool hasPatient() const;
 
-	// Chronological comparison by date and time only, participants are ignored.
-	// Unlike operator<=> it never throws; a date/time that cannot be parsed goes after all valid ones.
 	std::strong_ordering compareByTime(const Appoint& other) const;
 	
 	friend std::ostream& operator<<(std::ostream& os, const Appoint& appoint) {

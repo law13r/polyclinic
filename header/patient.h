@@ -17,6 +17,5 @@ public:
 
 	std::string getType() const override;
 	void printInfo(std::ostream&) const override;
-	// Every visit takes the same time: registration, waiting and the consultation itself.
 	int calculateBusyMinutes() const override;
 };
