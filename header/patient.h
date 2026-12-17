@@ -7,8 +7,8 @@ private:
 	std::string doB;
 	static constexpr int VISIT_MINUTES = 20;
 public:
-	Patient(int, const std::string&, const std::string&, std::string_view, const std::vector<std::shared_ptr<Appoint>>&);
-	Patient(int, const std::string&, const std::string&, std::string_view);
+	Patient(int, std::string_view, std::string_view, std::string_view, const std::vector<std::shared_ptr<Appoint>>&);
+	Patient(int, std::string_view, std::string_view, std::string_view);
 	explicit Patient(int);
 
 	std::string getDoB() const;

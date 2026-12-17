@@ -3,5 +3,5 @@
 
 class InvalidInputException : public PolyclinicException {
 public:
-	explicit InvalidInputException(const std::string& reason) : PolyclinicException(reason) {}
+	using PolyclinicException::PolyclinicException;
 };

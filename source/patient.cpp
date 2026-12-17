@@ -2,10 +2,10 @@
 #include "appoint.h"
 #include "InvalidDataException.h"
 
-Patient::Patient(int id, const std::string& name, const std::string& doB, std::string_view phone, const std::vector<std::shared_ptr<Appoint>>& appoints) : Person(id, name, phone, appoints), doB(doB) {
+Patient::Patient(int id, std::string_view name, std::string_view doB, std::string_view phone, const std::vector<std::shared_ptr<Appoint>>& appoints) : Person(id, name, phone, appoints), doB(doB) {
 }
 
-Patient::Patient(int id, const std::string& name, const std::string& doB, std::string_view phone) : Person(id, name, phone), doB(doB) {
+Patient::Patient(int id, std::string_view name, std::string_view doB, std::string_view phone) : Person(id, name, phone), doB(doB) {
 }
 
 Patient::Patient(int id) : Person(id) {
@@ -29,7 +29,7 @@ int Patient::calculateBusyMinutes() const {
 }
 
 void Patient::setDoB(std::string_view nDoB) {
-	if (!dateisValid(std::string(nDoB)))
+	if (!dateisValid(nDoB))
 		throw InvalidDataException("date of birth", std::string(nDoB), "expected an existing date in the format dd.mm.yyyy");
 	doB = nDoB;
 	return;

@@ -3,5 +3,5 @@
 
 class BrokenLinkException : public PolyclinicException {
 public:
-	explicit BrokenLinkException(const std::string& message) : PolyclinicException(message) {}
+	using PolyclinicException::PolyclinicException;
 };

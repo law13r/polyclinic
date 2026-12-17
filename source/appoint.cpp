@@ -6,7 +6,7 @@
 namespace {
 	using TimeKey = std::array<int, 5>;
 
-	void checkSchedule(const std::string& date, const std::string& time) {
+	void checkSchedule(std::string_view date, std::string_view time) {
 		if (!dateisValid(date))
 			throw InvalidDataException("date", date, "expected an existing date in the format dd.mm.yyyy");
 		if (!timeisValid(time))
@@ -18,9 +18,9 @@ namespace {
 			throw ObjectNotFoundException("Doctor of the appointment is not specified");
 	}
 
-	TimeKey makeTimeKey(const std::string& date, const std::string& time) {
-		std::istringstream dateStream{ date };
-		std::istringstream timeStream{ time };
+	TimeKey makeTimeKey(std::string_view date, std::string_view time) {
+		std::istringstream dateStream{ std::string(date) };
+		std::istringstream timeStream{ std::string(time) };
 		if (auto [day, month, year, hour, minute, dot1, dot2, colon] = std::tuple<int, int, int, int, int, char, char, char>{}; dateStream >> day >> dot1 >> month >> dot2 >> year && dot1 == '.' && dot2 == '.' && dateStream.eof()
 			&& timeStream >> hour >> colon >> minute && colon == ':' && timeStream.eof())
 			return { year, month, day, hour, minute };
@@ -29,12 +29,12 @@ namespace {
 	}
 }
 
-Appoint::Appoint(std::shared_ptr<Doctor> doctor, std::shared_ptr<Patient> patient, const std::string& date, const std::string& time) : date(date), time(time), doctor(doctor), patient(patient) {
+Appoint::Appoint(std::shared_ptr<Doctor> doctor, std::shared_ptr<Patient> patient, std::string_view date, std::string_view time) : date(date), time(time), doctor(doctor), patient(patient) {
 	checkDoctor(doctor);
 	checkSchedule(date, time);
 }
 
-Appoint::Appoint(std::shared_ptr<Doctor> doctor, const std::string& date, const std::string& time) : date(date), time(time), doctor(doctor) {
+Appoint::Appoint(std::shared_ptr<Doctor> doctor, std::string_view date, std::string_view time) : date(date), time(time), doctor(doctor) {
 	checkDoctor(doctor);
 	checkSchedule(date, time);
 }
@@ -71,14 +71,14 @@ void Appoint::setPatient(std::shared_ptr<Patient> pat) {
 }
 
 void Appoint::setDate(std::string_view dateNew) {
-	if (!dateisValid(std::string(dateNew)))
+	if (!dateisValid(dateNew))
 		throw InvalidDataException("date", std::string(dateNew), "expected an existing date in the format dd.mm.yyyy");
 	date = dateNew;
 	return;
 }
 
 void Appoint::setTime(std::string_view timeNew) {
-	if (!timeisValid(std::string(timeNew)))
+	if (!timeisValid(timeNew))
 		throw InvalidDataException("time", std::string(timeNew), "expected a time in the format hh:mm");
 	time = timeNew;
 	return;

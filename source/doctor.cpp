@@ -6,10 +6,10 @@
 #include "ObjectNotFoundException.h"
 #include "AppointmentOccupiedException.h"
 
-Doctor::Doctor(int id, const std::string& name, const std::string& speciality, const std::string& office, std::string_view phone, const std::vector<std::shared_ptr<Appoint>>& appoints) : Person(id, name, phone, appoints), speciality(speciality), office(office) {
+Doctor::Doctor(int id, std::string_view name, std::string_view speciality, std::string_view office, std::string_view phone, const std::vector<std::shared_ptr<Appoint>>& appoints) : Person(id, name, phone, appoints), speciality(speciality), office(office) {
 }
 
-Doctor::Doctor(int id, const std::string& name, const std::string& speciality, const std::string& office, std::string_view phone) : Person(id, name, phone), speciality(speciality), office(office) {
+Doctor::Doctor(int id, std::string_view name, std::string_view speciality, std::string_view office, std::string_view phone) : Person(id, name, phone), speciality(speciality), office(office) {
 }
 
 Doctor::Doctor(int id) : Person(id, "default", "default"), speciality("default"), office("default") {

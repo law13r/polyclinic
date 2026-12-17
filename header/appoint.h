@@ -2,7 +2,7 @@
 #include "lab.h"
 #include "patient.h"
 #include "doctor.h"
-#include "IncomparableAppointmentsException.h"
+#include "incomparableAppointmentsException.h"
 
 class Appoint {
 private:
@@ -13,8 +13,8 @@ private:
 
 	bool sameParticipants(const Appoint& other) const;
 public:
-	Appoint(std::shared_ptr<Doctor>, std::shared_ptr<Patient>, const std::string&, const std::string&);
-	Appoint(std::shared_ptr<Doctor>, const std::string&, const std::string&);
+	Appoint(std::shared_ptr<Doctor>, std::shared_ptr<Patient>, std::string_view, std::string_view);
+	Appoint(std::shared_ptr<Doctor>, std::string_view, std::string_view);
 	explicit Appoint(std::shared_ptr<Doctor>);
 
 	std::shared_ptr<Doctor> getDoctor() const;

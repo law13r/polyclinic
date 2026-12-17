@@ -8,8 +8,8 @@ private:
 	std::string office;
 	static constexpr int CONSULTATION_MINUTES = 30;
 public:
-	Doctor(int, const std::string&, const std::string&, const std::string&, std::string_view, const std::vector<std::shared_ptr<Appoint>>&);
-	Doctor(int, const std::string&, const std::string&, const std::string&, std::string_view);
+	Doctor(int, std::string_view, std::string_view, std::string_view, std::string_view, const std::vector<std::shared_ptr<Appoint>>&);
+	Doctor(int, std::string_view, std::string_view, std::string_view, std::string_view);
 	explicit Doctor(int);
 
 	std::string getSpec() const;
