@@ -46,7 +46,7 @@ void Person::setName(std::string_view nameNew) {
 
 void Person::setPhone(std::string_view phoneNew) {
 	if (!phoneisValid(phoneNew))
-		throw InvalidDataException("phone", std::string_view(phoneNew), "expected 12 digits starting with 8");
+		throw InvalidDataException("phone", std::string_view(phoneNew), "expected 11 digits starting with 8");
 	phone = phoneNew;
 	return;
 }

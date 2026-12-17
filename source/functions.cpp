@@ -6,6 +6,8 @@
 #include "nurse.h"
 #include "appoint.h"
 #include "collection.h"
+#include "storage.h"
+#include "logger.h"
 #include "PolyclinicException.h"
 #include "InvalidDataException.h"
 #include "InvalidInputException.h"
@@ -16,6 +18,8 @@
 #include "AppointmentOccupiedException.h"
 #include "AppointmentOverlapException.h"
 #include "BrokenLinkException.h"
+#include "FileException.h"
+#include "CorruptedFileException.h"
 #include "InvalidOperationException.h"
 #include "incomparableAppointmentsException.h"
 
@@ -57,41 +61,66 @@ namespace {
 			action();
 		}
 		catch (const InvalidInputException& error) {
+			logger::exception(error);
 			std::cout << std::format("Input error: {}. Please try again.\n", error.what());
 		}
 		catch (const InvalidDataException& error) {
+			logger::exception(error);
 			std::cout << std::format("Rejected: {}. Nothing was changed.\n", error.what());
 		}
 		catch (const ObjectNotFoundException& error) {
+			logger::exception(error);
 			std::cout << std::format("Not found: {}.\n", error.what());
 		}
 		catch (const DuplicateIdException& error) {
+			logger::exception(error);
 			std::cout << std::format("Duplicate: {}. Choose another ID (not {}).\n", error.what(), error.getId());
 		}
 		catch (const IndexOutOfRangeException& error) {
+			logger::exception(error);
 			if (error.getSize() == 0)
 				std::cout << std::format("Out of range: {}. The list is empty.\n", error.what());
 			else
 				std::cout << std::format("Out of range: {}. Choose a number from 1 to {}.\n", error.what(), error.getSize());
 		}
 		catch (const AppointmentOccupiedException& error) {
+			logger::exception(error);
 			std::cout << std::format("Booking refused: {}.\n", error.what());
 		}
 		catch (const AppointmentOverlapException& error) {
+			logger::exception(error);
 			std::cout << std::format("Scheduling conflict: {}.\n", error.what());
 		}
 		catch (const BrokenLinkException& error) {
+			logger::exception(error);
 			std::cout << std::format("Operation blocked: {}.\n", error.what());
 		}
 		catch (const InvalidOperationException& error) {
+			logger::exception(error);
 			std::cout << std::format("Operation is not allowed: {}.\n", error.what());
 		}
 		catch (const IncomparableAppointmentsException& error) {
+			logger::exception(error);
 			std::cout << std::format("Comparison failed: {}.\n", error.what());
 		}
+		catch (const CorruptedFileException& error) {
+			logger::exception(error);
+			std::cout << std::format("The file cannot be used: {}. The current data was not changed.\n", error.what());
+		}
+		catch (const FileException& error) {
+			logger::exception(error);
+			std::cout << std::format("File operation failed: {}.\n", error.what());
+		}
 		catch (const PolyclinicException& error) {
+			logger::exception(error);
 			std::cout << std::format("Error: {}.\n", error.what());
 		}
+	}
+
+	bool confirm(std::string_view question) {
+		std::cout << question << " (y/n): ";
+		const std::string answer = readLine();
+		return answer == "y" || answer == "Y";
 	}
 
 	template <typename Setter>
@@ -104,6 +133,7 @@ namespace {
 				return;
 			}
 			catch (const InvalidDataException& error) {
+				logger::exception(error);
 				std::cout << std::format("Rejected: {}. Please try again.\n", error.what());
 			}
 		}
@@ -111,9 +141,11 @@ namespace {
 }
 
 namespace {
-	bool mainMenuStep(std::vector<std::shared_ptr<Patient>>& patients, std::vector<std::shared_ptr<Doctor>>& doctors, std::vector<std::shared_ptr<Appoint>>& appoints) {
-		std::cout << "\t\tPolyclinic\n1 - sign in as patient\n2 - sign in as doctor\n3 - sign in as admin\n4 - polymorphism demo\n5 - collection demo\n6 - exception demo\n7 - quit program\n";
-		switch (const int choice = readInt()) {
+	bool mainMenuStep(SystemState& state) {
+		std::cout << "\t\tPolyclinic\n1 - sign in as patient\n2 - sign in as doctor\n3 - sign in as admin\n4 - polymorphism demo\n5 - collection demo\n6 - exception demo\n7 - save state to file\n8 - load state from file\n9 - create text report\n10 - quit program\n";
+		const int choice = readInt();
+		logger::info(std::format("Main menu: item {} selected", choice));
+		switch (choice) {
 		case 1:
 			patientMenu();
 			return false;
@@ -121,7 +153,7 @@ namespace {
 			doctorMenu();
 			return false;
 		case 3:
-			adminMenu(patients, doctors, appoints);
+			adminMenu(state.patients, state.doctors, state.appoints);
 			return false;
 		case 4:
 			polymorphismDemo();
@@ -133,6 +165,20 @@ namespace {
 			exceptionDemo();
 			return false;
 		case 7:
+			storage::save(state, storage::STATE_FILE);
+			std::cout << std::format("State saved to \"{}\".\n", storage::STATE_FILE);
+			return false;
+		case 8:
+			if (!confirm("Unsaved changes will be lost. Load the state from the file?"))
+				return false;
+			state = storage::load(storage::STATE_FILE);
+			std::cout << std::format("State loaded from \"{}\".\n", storage::STATE_FILE);
+			return false;
+		case 9:
+			storage::writeReport(state, storage::REPORT_FILE);
+			std::cout << std::format("Report written to \"{}\".\n", storage::REPORT_FILE);
+			return false;
+		case 10:
 			return true;
 		default:
 			badChoice(choice);
@@ -140,10 +186,10 @@ namespace {
 	}
 }
 
-void mainMenu(std::vector<std::shared_ptr<Patient>>& patients, std::vector<std::shared_ptr<Doctor>>& doctors, std::vector<std::shared_ptr<Appoint>>& appoints) {
+void mainMenu(SystemState& state) {
 	bool finished = false;
 	while (!finished)
-		guarded([&finished, &patients, &doctors, &appoints] { finished = mainMenuStep(patients, doctors, appoints); });
+		guarded([&finished, &state] { finished = mainMenuStep(state); });
 }
 
 void patientMenu() {
@@ -157,7 +203,9 @@ void doctorMenu() {
 namespace {
 	bool adminMenuStep(std::vector<std::shared_ptr<Patient>>& patients, std::vector<std::shared_ptr<Doctor>>& doctors, std::vector<std::shared_ptr<Appoint>>& appoints) {
 		std::cout << "\t\tAdmin menu\n1 - display doctors list\n2 - display patients list\n3 - cancel\n";
-		switch (const int choice = readInt()) {
+		const int choice = readInt();
+		logger::info(std::format("Admin menu: item {} selected", choice));
+		switch (choice) {
 		case 1:
 			doctorsManagement(doctors, patients, appoints);
 			return false;
@@ -251,6 +299,7 @@ std::shared_ptr<Patient> createPatient(std::vector<std::shared_ptr<Patient>>& pa
 		throw DuplicateIdException("Patient", id);
 	auto created = std::make_shared<Patient>(id);
 	patients.push_back(created);
+	logger::info(std::format("Patient created: ID {}", id));
 	return created;
 }
 
@@ -261,6 +310,7 @@ std::shared_ptr<Doctor> createDoctor(std::vector<std::shared_ptr<Doctor>>& docto
 		throw DuplicateIdException("Doctor", id);
 	auto created = std::make_shared<Doctor>(id);
 	doctors.push_back(created);
+	logger::info(std::format("Doctor created: ID {}", id));
 	return created;
 }
 
@@ -269,7 +319,9 @@ void removePatient(std::vector<std::shared_ptr<Patient>>& patients, const std::v
 		throw IndexOutOfRangeException("Patients list", static_cast<long long>(index) + 1, patients.size());
 	if (const auto target = patients[index]; std::ranges::any_of(appoints, [&target](const std::shared_ptr<Appoint>& appoint) { return appoint && appoint->getPatient() == target; }))
 		throw BrokenLinkException(std::format("Patient {} (ID {}) cannot be deleted: there are appointments booked by this patient", target->getName(), target->getID()));
+	const int id = patients[index]->getID();
 	patients.erase(patients.begin() + index);
+	logger::info(std::format("Patient deleted: ID {}", id));
 }
 
 void removeDoctor(std::vector<std::shared_ptr<Doctor>>& doctors, int index) {
@@ -277,7 +329,9 @@ void removeDoctor(std::vector<std::shared_ptr<Doctor>>& doctors, int index) {
 		throw IndexOutOfRangeException("Doctors list", static_cast<long long>(index) + 1, doctors.size());
 	if (const auto target = doctors[index]; !target->hasNoAppoints())
 		throw BrokenLinkException(std::format("Doctor {} (ID {}) cannot be deleted: the doctor still has appointments", target->getName(), target->getID()));
+	const int id = doctors[index]->getID();
 	doctors.erase(doctors.begin() + index);
+	logger::info(std::format("Doctor deleted: ID {}", id));
 }
 
 void printPatients(const std::vector<std::shared_ptr<Patient>>& patients) {
@@ -407,6 +461,7 @@ void enter1(const std::shared_ptr<Patient>& patient) {
 	default:
 		badChoice(choice);
 	}
+	logger::info(std::format("Patient ID {} edited", patient->getID()));
 	return;
 }
 
@@ -433,6 +488,7 @@ void enter1(const std::shared_ptr<Doctor>& doctor) {
 	default:
 		badChoice(choice);
 	}
+	logger::info(std::format("Doctor ID {} edited", doctor->getID()));
 	return;
 }
 
@@ -442,6 +498,7 @@ void enter(const std::shared_ptr<Patient>& patient) {
 	inputField("Enter patient name: ", [&patient](std::string_view value) { patient->setName(value); });
 	inputField("Enter date of birth (dd.mm.yyyy): ", [&patient](std::string_view value) { patient->setDoB(value); });
 	inputField("Enter phone number (8XXXXXXXXXX): ", [&patient](std::string_view value) { patient->setPhone(value); });
+	logger::info(std::format("Patient ID {} edited", patient->getID()));
 	return;
 }
 
@@ -451,6 +508,7 @@ void enter(const std::shared_ptr<Doctor>& doctor) {
 	inputField("Enter doctor name: ", [&doctor](std::string_view value) { doctor->setName(value); });
 	inputField("Enter speciality: ", [&doctor](std::string_view value) { doctor->setSpec(value); });
 	inputField("Enter office: ", [&doctor](std::string_view value) { doctor->setOffice(value); });
+	logger::info(std::format("Doctor ID {} edited", doctor->getID()));
 }
 
 namespace {
@@ -460,18 +518,22 @@ namespace {
 		std::cout << "Enter patient ID: ";
 		const int patID = readInt();
 		doctor->setPatient(num, findPatient(patients, patID));
+		logger::info(std::format("Patient ID {} booked to appointment {} of doctor ID {}", patID, doctor->getAppoints()[num]->getDate() + " " + doctor->getAppoints()[num]->getTime(), doctor->getID()));
 	}
 
 	void cancelAppoint(const std::shared_ptr<Doctor>& doctor, std::vector<std::shared_ptr<Appoint>>& appoints) {
 		std::cout << "Enter number of the appointment from the list: ";
 		const int num = readListNumber(doctor->getAppoints().size());
+		const std::string when = doctor->getAppoints()[num]->getDate() + " " + doctor->getAppoints()[num]->getTime();
 		doctor->delAppoint(appoints, num);
+		logger::info(std::format("Appointment {} of doctor ID {} deleted", when, doctor->getID()));
 	}
 
 	void registerAppoint(const std::shared_ptr<Doctor>& doctor, std::vector<std::shared_ptr<Appoint>>& appoints) {
 		auto newAppoint = std::make_shared<Appoint>(addAppoint(doctor));
 		*doctor += newAppoint;
 		appoints.push_back(newAppoint);
+		logger::info(std::format("Appointment {} {} added to doctor ID {}", newAppoint->getDate(), newAppoint->getTime(), doctor->getID()));
 	}
 
 	bool docAppointStep(const std::shared_ptr<Doctor>& doctor, std::vector<std::shared_ptr<Patient>>& patients, std::vector<std::shared_ptr<Appoint>>& appoints) {
@@ -492,6 +554,7 @@ namespace {
 			return false;
 		case 4:
 			doctor->sortAppoints();
+			logger::info(std::format("Appointments of doctor ID {} sorted", doctor->getID()));
 			return false;
 		case 5:
 			return true;
@@ -545,7 +608,7 @@ std::shared_ptr<Patient> findPatient(std::vector<std::shared_ptr<Patient>>& pati
 }
 
 bool phoneisValid(std::string_view phone) {
-	if (phone.length() != 12)
+	if (phone.length() != 11)
 		return false;
 	if (phone[0] != '8')
 		return false;

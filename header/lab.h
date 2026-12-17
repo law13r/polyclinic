@@ -20,8 +20,9 @@ class Person;
 class Doctor;
 class Nurse;
 class Patient;
+struct SystemState;
 
-void mainMenu(std::vector<std::shared_ptr<Patient>>&, std::vector<std::shared_ptr<Doctor>>&, std::vector<std::shared_ptr<Appoint>>&);
+void mainMenu(SystemState&);
 void patientMenu();
 void doctorMenu();
 void adminMenu(std::vector<std::shared_ptr<Patient>>&, std::vector<std::shared_ptr<Doctor>>&, std::vector<std::shared_ptr<Appoint>>&);
