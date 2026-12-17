@@ -6,6 +6,7 @@
 #include <optional>
 #include <type_traits>
 #include <vector>
+#include "IndexOutOfRangeException.h"
 
 template <typename T>
 class Collection {

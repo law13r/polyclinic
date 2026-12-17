@@ -2,7 +2,7 @@
 #include "lab.h"
 #include "patient.h"
 #include "doctor.h"
-#include "incomparableAppointmentsException.h"
+#include "IncomparableAppointmentsException.h"
 
 class Appoint {
 private:
@@ -43,7 +43,7 @@ public:
 
 	auto operator<=>(const Appoint& other) const {
 		if (!sameParticipants(other))
-			throw IncomparableAppointmentsException("Nothing to compare\n");
+			throw IncomparableAppointmentsException("Appointments with different participants cannot be compared");
 		if (auto cmp = date <=> other.date; cmp != 0)
 			return cmp;
 		return time <=> other.time;
@@ -54,4 +54,4 @@ public:
 			return false;
 		return time == other.time;
 	}
-};
+};

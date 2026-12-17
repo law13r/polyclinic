@@ -18,4 +18,4 @@ public:
 	std::string getType() const override;
 	void printInfo(std::ostream&) const override;
 	int calculateBusyMinutes() const override;
-};
+};

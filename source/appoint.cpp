@@ -1,8 +1,22 @@
 #include "appoint.h"
 #include <array>
+#include "InvalidDataException.h"
+#include "ObjectNotFoundException.h"
 
 namespace {
 	using TimeKey = std::array<int, 5>;
+
+	void checkSchedule(const std::string& date, const std::string& time) {
+		if (!dateisValid(date))
+			throw InvalidDataException("date", date, "expected an existing date in the format dd.mm.yyyy");
+		if (!timeisValid(time))
+			throw InvalidDataException("time", time, "expected a time in the format hh:mm");
+	}
+
+	void checkDoctor(const std::shared_ptr<Doctor>& doctor) {
+		if (!doctor)
+			throw ObjectNotFoundException("Doctor of the appointment is not specified");
+	}
 
 	TimeKey makeTimeKey(const std::string& date, const std::string& time) {
 		std::istringstream dateStream{ date };
@@ -16,13 +30,17 @@ namespace {
 }
 
 Appoint::Appoint(std::shared_ptr<Doctor> doctor, std::shared_ptr<Patient> patient, const std::string& date, const std::string& time) : date(date), time(time), doctor(doctor), patient(patient) {
+	checkDoctor(doctor);
+	checkSchedule(date, time);
 }
 
 Appoint::Appoint(std::shared_ptr<Doctor> doctor, const std::string& date, const std::string& time) : date(date), time(time), doctor(doctor) {
+	checkDoctor(doctor);
+	checkSchedule(date, time);
 }
 
 Appoint::Appoint(std::shared_ptr<Doctor> doctor) : date("default"), time("default"), doctor(doctor) {
-	return;
+	checkDoctor(doctor);
 }
 
 std::shared_ptr<Doctor> Appoint::getDoctor() const {
@@ -42,6 +60,7 @@ std::string Appoint::getTime() const {
 }
 
 void Appoint::setDoctor(std::shared_ptr<Doctor> doc) {
+	checkDoctor(doc);
 	doctor = doc;
 	return;
 }
@@ -52,11 +71,15 @@ void Appoint::setPatient(std::shared_ptr<Patient> pat) {
 }
 
 void Appoint::setDate(std::string_view dateNew) {
+	if (!dateisValid(std::string(dateNew)))
+		throw InvalidDataException("date", std::string(dateNew), "expected an existing date in the format dd.mm.yyyy");
 	date = dateNew;
 	return;
 }
 
 void Appoint::setTime(std::string_view timeNew) {
+	if (!timeisValid(std::string(timeNew)))
+		throw InvalidDataException("time", std::string(timeNew), "expected a time in the format hh:mm");
 	time = timeNew;
 	return;
 }
@@ -71,4 +94,4 @@ std::strong_ordering Appoint::compareByTime(const Appoint& other) const {
 
 bool Appoint::sameParticipants(const Appoint& other) const {
 	return doctor.lock() == other.doctor.lock() && patient.lock() == other.patient.lock();
-}
+}

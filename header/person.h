@@ -56,4 +56,4 @@ public:
 	friend class Doctor;
 	friend class Nurse;
 	friend class Patient;
-};
+};

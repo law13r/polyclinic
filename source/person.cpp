@@ -1,6 +1,11 @@
 #include "lab.h"
 #include "person.h"
 #include "appoint.h"
+#include "InvalidDataException.h"
+#include "IndexOutOfRangeException.h"
+#include "ObjectNotFoundException.h"
+#include "InvalidOperationException.h"
+#include "BrokenLinkException.h"
 
 Person::Person(int id, std::string_view name, std::string_view phone, const std::vector<std::shared_ptr<Appoint>>& appoints) : id(id), name(name), phone(phone), appoints(appoints) {}
 
@@ -25,21 +30,29 @@ std::vector<std::shared_ptr<Appoint>> Person::getAppoints() const {
 }
 
 void Person::setID(const int& idNew) {
+	if (idNew < 0)
+		throw InvalidDataException("ID", std::to_string(idNew), "ID must not be negative");
 	id = idNew;
 	return;
 }
 
 void Person::setName(std::string_view nameNew) {
+	if (isBlank(nameNew))
+		throw InvalidDataException("name", std::string(nameNew), "name must not be empty");
 	name = nameNew;
 	return;
 }
 
 void Person::setPhone(std::string_view phoneNew) {
+	if (!phoneisValid(phoneNew))
+		throw InvalidDataException("phone", std::string(phoneNew), "expected 12 digits starting with 8");
 	phone = phoneNew;
 	return;
 }
 
 void Person::setAppoints(std::vector<std::shared_ptr<Appoint>>& appointsNew) {
+	if (std::ranges::any_of(appointsNew, [](const std::shared_ptr<Appoint>& appoint) { return appoint == nullptr; }))
+		throw InvalidDataException("appointments", "null element", "the list contains an empty appointment");
 	appoints = appointsNew;
 	return;
 }
@@ -72,11 +85,13 @@ void Person::writeAppoints() const {
 
 void Person::delAppoint(std::vector<std::shared_ptr<Appoint>>& list, int num) {
 	if (num < 0 || num >= static_cast<int>(appoints.size()))
-		return;
+		throw IndexOutOfRangeException("Appointments of " + name, static_cast<long long>(num) + 1, appoints.size());
 	auto target = appoints[num];
+	auto it = std::ranges::find(list, target);
+	if (it == list.end())
+		throw BrokenLinkException("Appointment " + std::to_string(num + 1) + " of " + name + " is not registered in the common appointment list");
 	appoints.erase(appoints.begin() + num);
-	if (auto it = std::ranges::find(list, target); it != list.end())
-		list.erase(it);
+	list.erase(it);
 	return;
 }
 
@@ -89,13 +104,16 @@ void Person::sortAppoints() {
 
 Person& Person::operator+=(std::shared_ptr<Appoint> appoint) {
 	if (appoint == nullptr)
-		return *this;
+		throw ObjectNotFoundException("Appointment is not specified");
+	if (std::ranges::find(appoints, appoint) != appoints.end())
+		throw InvalidOperationException("This appointment is already assigned to " + name);
 	appoints.push_back(appoint);
 	return *this;
 }
 
 Person& Person::operator-=(std::shared_ptr<Appoint> appoint) {
-	if (std::ranges::find(appoints, appoint) != appoints.end())
-		std::erase(appoints, appoint);
+	if (std::ranges::find(appoints, appoint) == appoints.end())
+		throw ObjectNotFoundException("Appointment was not found in the list of " + name);
+	std::erase(appoints, appoint);
 	return *this;
-}
+}

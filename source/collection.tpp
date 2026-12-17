@@ -48,7 +48,7 @@ namespace collection_detail {
 template <typename T>
 void Collection<T>::checkIndex(std::size_t index) const {
 	if (index >= items.size())
-		throw std::out_of_range("Collection: index " + std::to_string(index) + " is out of range (size " + std::to_string(items.size()) + ")");
+		throw IndexOutOfRangeException("Collection", static_cast<long long>(index), items.size());
 }
 
 template <typename T>
@@ -72,8 +72,7 @@ T& Collection<T>::emplace(Args&&... args) {
 
 template <typename T>
 bool Collection<T>::removeAt(size_type index) {
-	if (index >= items.size())
-		return false;
+	checkIndex(index);
 	items.erase(items.begin() + static_cast<std::ptrdiff_t>(index));
 	return true;
 }
@@ -291,4 +290,4 @@ Collection<std::decay_t<std::invoke_result_t<Proj&, const T&>>> mapTo(const Coll
 	return result;
 }
 
-#endif
+#endif

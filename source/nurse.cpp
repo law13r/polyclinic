@@ -1,6 +1,10 @@
 #include "lab.h"
 #include "nurse.h"
 #include "appoint.h"
+#include "InvalidDataException.h"
+#include "IndexOutOfRangeException.h"
+#include "ObjectNotFoundException.h"
+#include "AppointmentOccupiedException.h"
 
 Nurse::Nurse(int id, std::string_view name, std::string_view office, std::string_view phone, std::shared_ptr<Doctor> connectedDoc, const std::vector<std::shared_ptr<Appoint>>&appoints) : Person(id, name, phone, appoints), office(office), connectedDoc(connectedDoc) {}
 
@@ -21,6 +25,8 @@ std::shared_ptr<Doctor> Nurse::getDoctor() const {
 }
 
 void Nurse::setOffice(std::string_view officeNew) {
+	if (isBlank(officeNew))
+		throw InvalidDataException("office", std::string(officeNew), "office must not be empty");
 	office = officeNew;
 	return;
 }
@@ -55,8 +61,12 @@ int Nurse::calculateBusyMinutes() const {
 }
 
 void Nurse::setPatient(const int& num, std::shared_ptr<Patient> patient) {
-	if (num < 0 || num >= appoints.size() || appoints[num]->hasPatient())
-		return;
+	if (!patient)
+		throw ObjectNotFoundException("Patient is not specified");
+	if (num < 0 || num >= static_cast<int>(appoints.size()))
+		throw IndexOutOfRangeException("Appointments of " + getName(), static_cast<long long>(num) + 1, appoints.size());
+	if (appoints[num]->hasPatient())
+		throw AppointmentOccupiedException(static_cast<std::size_t>(num) + 1, appoints[num]->getDate(), appoints[num]->getTime());
 	appoints[num]->setPatient(patient);
 	return;
-}
+}

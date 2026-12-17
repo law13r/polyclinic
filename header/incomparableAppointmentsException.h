@@ -1,7 +1,7 @@
 #pragma once
-#include "lab.h"
+#include "PolyclinicException.h"
 
-class IncomparableAppointmentsException : public std::runtime_error {
+class IncomparableAppointmentsException : public PolyclinicException {
 public:
-	using std::runtime_error::runtime_error;
+	using PolyclinicException::PolyclinicException;
 };
