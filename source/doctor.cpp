@@ -25,14 +25,14 @@ std::string Doctor::getOffice() const {
 
 void Doctor::setSpec(std::string_view spec) {
 	if (isBlank(spec))
-		throw InvalidDataException("speciality", std::string(spec), "speciality must not be empty");
+		throw InvalidDataException("speciality", std::string_view(spec), "speciality must not be empty");
 	speciality = spec;
 	return;
 }
 
 void Doctor::setOffice(std::string_view nOffice) {
 	if (isBlank(nOffice))
-		throw InvalidDataException("office", std::string(nOffice), "office must not be empty");
+		throw InvalidDataException("office", std::string_view(nOffice), "office must not be empty");
 	office = nOffice;
 	return;
 }

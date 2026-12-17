@@ -39,14 +39,14 @@ void Person::setID(const int& idNew) {
 
 void Person::setName(std::string_view nameNew) {
 	if (isBlank(nameNew))
-		throw InvalidDataException("name", std::string(nameNew), "name must not be empty");
+		throw InvalidDataException("name", std::string_view(nameNew), "name must not be empty");
 	name = nameNew;
 	return;
 }
 
 void Person::setPhone(std::string_view phoneNew) {
 	if (!phoneisValid(phoneNew))
-		throw InvalidDataException("phone", std::string(phoneNew), "expected 12 digits starting with 8");
+		throw InvalidDataException("phone", std::string_view(phoneNew), "expected 12 digits starting with 8");
 	phone = phoneNew;
 	return;
 }

@@ -72,14 +72,14 @@ void Appoint::setPatient(std::shared_ptr<Patient> pat) {
 
 void Appoint::setDate(std::string_view dateNew) {
 	if (!dateisValid(dateNew))
-		throw InvalidDataException("date", std::string(dateNew), "expected an existing date in the format dd.mm.yyyy");
+		throw InvalidDataException("date", std::string_view(dateNew), "expected an existing date in the format dd.mm.yyyy");
 	date = dateNew;
 	return;
 }
 
 void Appoint::setTime(std::string_view timeNew) {
 	if (!timeisValid(timeNew))
-		throw InvalidDataException("time", std::string(timeNew), "expected a time in the format hh:mm");
+		throw InvalidDataException("time", std::string_view(timeNew), "expected a time in the format hh:mm");
 	time = timeNew;
 	return;
 }

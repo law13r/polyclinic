@@ -213,7 +213,7 @@ void doctorsManagement(std::vector<std::shared_ptr<Doctor>>& doctors, std::vecto
 	}
 }
 
-void patientsManagement(std::vector<std::shared_ptr<Patient>>& patients, std::vector<std::shared_ptr<Appoint>>& appoints) {
+void patientsManagement(std::vector<std::shared_ptr<Patient>>& patients, const std::vector<std::shared_ptr<Appoint>>& appoints) {
 	printPatients(patients);
 	std::cout << "1 - create new object\n2 - edit existing object\n3 - delete object\n4 - cancel\n";
 	switch (const int choice = readInt()) {
@@ -384,7 +384,7 @@ void write1(const std::shared_ptr<Doctor>& doctor) {
 	return;
 }
 
-void enter1(std::shared_ptr<Patient>& patient) {
+void enter1(const std::shared_ptr<Patient>& patient) {
 	if (!patient)
 		throw ObjectNotFoundException("Patient is not specified");
 	std::cout << "Which characteristic to enter?" << '\n';
@@ -436,7 +436,7 @@ void enter1(const std::shared_ptr<Doctor>& doctor) {
 	return;
 }
 
-void enter(std::shared_ptr<Patient>& patient) {
+void enter(const std::shared_ptr<Patient>& patient) {
 	if (!patient)
 		throw ObjectNotFoundException("Patient is not specified");
 	inputField("Enter patient name: ", [&patient](std::string_view value) { patient->setName(value); });
@@ -509,7 +509,7 @@ void docAppointManagement(std::shared_ptr<Doctor>& doctor, std::vector<std::shar
 		guarded([&finished, &doctor, &patients, &appoints] { finished = docAppointStep(doctor, patients, appoints); });
 }
 
-Appoint addAppoint(std::shared_ptr<Doctor>& doctor) {
+Appoint addAppoint(const std::shared_ptr<Doctor>& doctor) {
 	if (!doctor)
 		throw ObjectNotFoundException("Doctor is not specified");
 	std::cout << "Enter date (dd.mm.yyyy) and time (hh:mm) of the appointment: ";

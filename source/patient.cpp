@@ -30,7 +30,7 @@ int Patient::calculateBusyMinutes() const {
 
 void Patient::setDoB(std::string_view nDoB) {
 	if (!dateisValid(nDoB))
-		throw InvalidDataException("date of birth", std::string(nDoB), "expected an existing date in the format dd.mm.yyyy");
+		throw InvalidDataException("date of birth", std::string_view(nDoB), "expected an existing date in the format dd.mm.yyyy");
 	doB = nDoB;
 	return;
 }

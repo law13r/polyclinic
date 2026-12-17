@@ -27,7 +27,7 @@ std::shared_ptr<Doctor> Nurse::getDoctor() const {
 
 void Nurse::setOffice(std::string_view officeNew) {
 	if (isBlank(officeNew))
-		throw InvalidDataException("office", std::string(officeNew), "office must not be empty");
+		throw InvalidDataException("office", std::string_view(officeNew), "office must not be empty");
 	office = officeNew;
 	return;
 }
