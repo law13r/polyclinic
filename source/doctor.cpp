@@ -1,5 +1,6 @@
 #include "doctor.h"
 #include "appoint.h"
+#include <format>
 #include "InvalidDataException.h"
 #include "IndexOutOfRangeException.h"
 #include "ObjectNotFoundException.h"
@@ -51,7 +52,7 @@ int Doctor::calculateBusyMinutes() const {
 
 bool Doctor::hasPatient(const int& num) {
 	if (num < 0 || num >= static_cast<int>(appoints.size()))
-		throw IndexOutOfRangeException("Appointments of " + getName(), static_cast<long long>(num) + 1, appoints.size());
+		throw IndexOutOfRangeException(std::format("Appointments of {}", getName()), static_cast<long long>(num) + 1, appoints.size());
 	if (appoints[num]->hasPatient())
 		return true;
 	return false;
@@ -61,7 +62,7 @@ void Doctor::setPatient(const int& num, std::shared_ptr<Patient> patient) {
 	if (!patient)
 		throw ObjectNotFoundException("Patient is not specified");
 	if (num < 0 || num >= static_cast<int>(appoints.size()))
-		throw IndexOutOfRangeException("Appointments of " + getName(), static_cast<long long>(num) + 1, appoints.size());
+		throw IndexOutOfRangeException(std::format("Appointments of {}", getName()), static_cast<long long>(num) + 1, appoints.size());
 	if (appoints[num]->hasPatient())
 		throw AppointmentOccupiedException(static_cast<std::size_t>(num) + 1, appoints[num]->getDate(), appoints[num]->getTime());
 	appoints[num]->setPatient(patient);

@@ -4,5 +4,5 @@
 class AppointmentOccupiedException : public PolyclinicException {
 public:
 	AppointmentOccupiedException(std::size_t position, const std::string& date, const std::string& time)
-		: PolyclinicException("Appointment " + std::to_string(position) + " (" + date + ' ' + time + ") already has a patient") {}
+		: PolyclinicException(std::format("Appointment {} ({} {}) already has a patient", position, date, time)) {}
 };

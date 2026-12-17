@@ -57,37 +57,40 @@ namespace {
 			action();
 		}
 		catch (const InvalidInputException& error) {
-			std::cout << "Input error: " << error.what() << ". Please try again.\n";
+			std::cout << std::format("Input error: {}. Please try again.\n", error.what());
 		}
 		catch (const InvalidDataException& error) {
-			std::cout << "Rejected: " << error.what() << ". Nothing was changed.\n";
+			std::cout << std::format("Rejected: {}. Nothing was changed.\n", error.what());
 		}
 		catch (const ObjectNotFoundException& error) {
-			std::cout << "Not found: " << error.what() << ".\n";
+			std::cout << std::format("Not found: {}.\n", error.what());
 		}
 		catch (const DuplicateIdException& error) {
-			std::cout << "Duplicate: " << error.what() << ". Choose another ID (not " << error.getId() << ").\n";
+			std::cout << std::format("Duplicate: {}. Choose another ID (not {}).\n", error.what(), error.getId());
 		}
 		catch (const IndexOutOfRangeException& error) {
-			std::cout << "Out of range: " << error.what() << (error.getSize() == 0 ? ". The list is empty.\n" : ". Choose a number from 1 to " + std::to_string(error.getSize()) + ".\n");
+			if (error.getSize() == 0)
+				std::cout << std::format("Out of range: {}. The list is empty.\n", error.what());
+			else
+				std::cout << std::format("Out of range: {}. Choose a number from 1 to {}.\n", error.what(), error.getSize());
 		}
 		catch (const AppointmentOccupiedException& error) {
-			std::cout << "Booking refused: " << error.what() << ".\n";
+			std::cout << std::format("Booking refused: {}.\n", error.what());
 		}
 		catch (const AppointmentOverlapException& error) {
-			std::cout << "Scheduling conflict: " << error.what() << ".\n";
+			std::cout << std::format("Scheduling conflict: {}.\n", error.what());
 		}
 		catch (const BrokenLinkException& error) {
-			std::cout << "Operation blocked: " << error.what() << ".\n";
+			std::cout << std::format("Operation blocked: {}.\n", error.what());
 		}
 		catch (const InvalidOperationException& error) {
-			std::cout << "Operation is not allowed: " << error.what() << ".\n";
+			std::cout << std::format("Operation is not allowed: {}.\n", error.what());
 		}
 		catch (const IncomparableAppointmentsException& error) {
-			std::cout << "Comparison failed: " << error.what() << ".\n";
+			std::cout << std::format("Comparison failed: {}.\n", error.what());
 		}
 		catch (const PolyclinicException& error) {
-			std::cout << "Error: " << error.what() << ".\n";
+			std::cout << std::format("Error: {}.\n", error.what());
 		}
 	}
 
@@ -101,7 +104,7 @@ namespace {
 				return;
 			}
 			catch (const InvalidDataException& error) {
-				std::cout << "Rejected: " << error.what() << ". Please try again.\n";
+				std::cout << std::format("Rejected: {}. Please try again.\n", error.what());
 			}
 		}
 	}
@@ -110,7 +113,7 @@ namespace {
 void mainMenu(std::vector<std::shared_ptr<Patient>>& patients, std::vector<std::shared_ptr<Doctor>>& doctors, std::vector<std::shared_ptr<Appoint>>& appoints) {
 	bool finished = false;
 	while (!finished) {
-		guarded([&] {
+		guarded([&finished, &patients, &doctors, &appoints] {
 			std::cout << "\t\tPolyclinic\n1 - sign in as patient\n2 - sign in as doctor\n3 - sign in as admin\n4 - polymorphism demo\n5 - collection demo\n6 - exception demo\n7 - quit program\n";
 			switch (const int choice = readInt()) {
 			case 1:
@@ -152,7 +155,7 @@ void doctorMenu() {
 void adminMenu(std::vector<std::shared_ptr<Patient>>& patients, std::vector<std::shared_ptr<Doctor>>& doctors, std::vector<std::shared_ptr<Appoint>>& appoints) {
 	bool finished = false;
 	while (!finished) {
-		guarded([&] {
+		guarded([&finished, &patients, &doctors, &appoints] {
 			std::cout << "\t\tAdmin menu\n1 - display doctors list\n2 - display patients list\n3 - cancel\n";
 			switch (const int choice = readInt()) {
 			case 1:
@@ -263,8 +266,8 @@ void removePatient(std::vector<std::shared_ptr<Patient>>& patients, const std::v
 	if (index < 0 || index >= static_cast<int>(patients.size()))
 		throw IndexOutOfRangeException("Patients list", static_cast<long long>(index) + 1, patients.size());
 	const auto target = patients[index];
-	if (std::ranges::any_of(appoints, [&](const std::shared_ptr<Appoint>& appoint) { return appoint && appoint->getPatient() == target; }))
-		throw BrokenLinkException("Patient " + target->getName() + " (ID " + std::to_string(target->getID()) + ") cannot be deleted: there are appointments booked by this patient");
+	if (std::ranges::any_of(appoints, [&target](const std::shared_ptr<Appoint>& appoint) { return appoint && appoint->getPatient() == target; }))
+		throw BrokenLinkException(std::format("Patient {} (ID {}) cannot be deleted: there are appointments booked by this patient", target->getName(), target->getID()));
 	patients.erase(patients.begin() + index);
 }
 
@@ -273,7 +276,7 @@ void removeDoctor(std::vector<std::shared_ptr<Doctor>>& doctors, int index) {
 		throw IndexOutOfRangeException("Doctors list", static_cast<long long>(index) + 1, doctors.size());
 	const auto target = doctors[index];
 	if (!target->hasNoAppoints())
-		throw BrokenLinkException("Doctor " + target->getName() + " (ID " + std::to_string(target->getID()) + ") cannot be deleted: the doctor still has appointments");
+		throw BrokenLinkException(std::format("Doctor {} (ID {}) cannot be deleted: the doctor still has appointments", target->getName(), target->getID()));
 	doctors.erase(doctors.begin() + index);
 }
 
@@ -391,13 +394,13 @@ void enter1(std::shared_ptr<Patient>& patient) {
 	std::cout << "4 - cancel" << '\n';
 	switch (const int choice = readInt()) {
 	case 1:
-		inputField("Enter patient name: ", [&](const std::string& value) { patient->setName(value); });
+		inputField("Enter patient name: ", [&patient](const std::string& value) { patient->setName(value); });
 		break;
 	case 2:
-		inputField("Enter date of birth (dd.mm.yyyy): ", [&](const std::string& value) { patient->setDoB(value); });
+		inputField("Enter date of birth (dd.mm.yyyy): ", [&patient](const std::string& value) { patient->setDoB(value); });
 		break;
 	case 3:
-		inputField("Enter phone number (8XXXXXXXXXX): ", [&](const std::string& value) { patient->setPhone(value); });
+		inputField("Enter phone number (8XXXXXXXXXX): ", [&patient](const std::string& value) { patient->setPhone(value); });
 		break;
 	case 4:
 		return;
@@ -417,13 +420,13 @@ void enter1(const std::shared_ptr<Doctor>& doctor) {
 	std::cout << "4 - cancel" << '\n';
 	switch (const int choice = readInt()) {
 	case 1:
-		inputField("Enter doctor name: ", [&](const std::string& value) { doctor->setName(value); });
+		inputField("Enter doctor name: ", [&doctor](const std::string& value) { doctor->setName(value); });
 		break;
 	case 2:
-		inputField("Enter speciality: ", [&](const std::string& value) { doctor->setSpec(value); });
+		inputField("Enter speciality: ", [&doctor](const std::string& value) { doctor->setSpec(value); });
 		break;
 	case 3:
-		inputField("Enter office: ", [&](const std::string& value) { doctor->setOffice(value); });
+		inputField("Enter office: ", [&doctor](const std::string& value) { doctor->setOffice(value); });
 		break;
 	case 4:
 		return;
@@ -436,18 +439,18 @@ void enter1(const std::shared_ptr<Doctor>& doctor) {
 void enter(std::shared_ptr<Patient>& patient) {
 	if (!patient)
 		throw ObjectNotFoundException("Patient is not specified");
-	inputField("Enter patient name: ", [&](const std::string& value) { patient->setName(value); });
-	inputField("Enter date of birth (dd.mm.yyyy): ", [&](const std::string& value) { patient->setDoB(value); });
-	inputField("Enter phone number (8XXXXXXXXXX): ", [&](const std::string& value) { patient->setPhone(value); });
+	inputField("Enter patient name: ", [&patient](const std::string& value) { patient->setName(value); });
+	inputField("Enter date of birth (dd.mm.yyyy): ", [&patient](const std::string& value) { patient->setDoB(value); });
+	inputField("Enter phone number (8XXXXXXXXXX): ", [&patient](const std::string& value) { patient->setPhone(value); });
 	return;
 }
 
 void enter(const std::shared_ptr<Doctor>& doctor) {
 	if (!doctor)
 		throw ObjectNotFoundException("Doctor is not specified");
-	inputField("Enter doctor name: ", [&](const std::string& value) { doctor->setName(value); });
-	inputField("Enter speciality: ", [&](const std::string& value) { doctor->setSpec(value); });
-	inputField("Enter office: ", [&](const std::string& value) { doctor->setOffice(value); });
+	inputField("Enter doctor name: ", [&doctor](const std::string& value) { doctor->setName(value); });
+	inputField("Enter speciality: ", [&doctor](const std::string& value) { doctor->setSpec(value); });
+	inputField("Enter office: ", [&doctor](const std::string& value) { doctor->setOffice(value); });
 }
 
 void docAppointManagement(std::shared_ptr<Doctor>& doctor, std::vector<std::shared_ptr<Patient>>& patients, std::vector<std::shared_ptr<Appoint>>& appoints) {
@@ -455,7 +458,7 @@ void docAppointManagement(std::shared_ptr<Doctor>& doctor, std::vector<std::shar
 		throw ObjectNotFoundException("Doctor is not specified");
 	bool finished = false;
 	while (!finished) {
-		guarded([&] {
+		guarded([&doctor, &patients, &appoints, &finished] {
 			if (doctor->hasNoAppoints())
 				std::cout << "This doctor does not have appointments." << '\n';
 			else
@@ -540,7 +543,7 @@ bool phoneisValid(std::string_view phone) {
 }
 
 bool appointsOverlap(const Appoint& needle, const std::vector<std::shared_ptr<Appoint>>& haystack) {
-	return std::ranges::any_of(haystack, [&](const std::shared_ptr<Appoint>& ptr) {
+	return std::ranges::any_of(haystack, [&needle](const std::shared_ptr<Appoint>& ptr) {
 		return ptr && ptr->getDoctor() == needle.getDoctor() && ptr->compareByTime(needle) == 0;
 		});
 }
@@ -631,7 +634,7 @@ namespace {
 		std::cout << "key ID = 99: " << (doctors.findByKey(99, &Doctor::getID) ? "found" : "not found") << '\n';
 
 		const auto isTherapist = [](const std::shared_ptr<Doctor>& doctor) { return doctor->getSpec() == "therapist"; };
-		if (const auto index = doctors.indexIf(isTherapist))
+		if (const auto index = doctors.indexIf(isTherapist); index.has_value())
 			std::cout << "first therapist is at index " << *index << '\n';
 
 		const auto therapists = filter(doctors, isTherapist);
@@ -661,7 +664,7 @@ namespace {
 		std::cout << patients;
 
 		const auto year = [](const std::shared_ptr<Patient>& patient) { return birthYear(*patient); };
-		const auto bornBefore2000 = countIf(patients, [&](const std::shared_ptr<Patient>& patient) { return year(patient) < 2000; });
+		const auto bornBefore2000 = countIf(patients, [&year](const std::shared_ptr<Patient>& patient) { return year(patient) < 2000; });
 		std::cout << "born before 2000: " << bornBefore2000 << '\n';
 		std::cout << "oldest: " << (*minBy(patients, year))->getName() << '\n';
 		std::cout << "youngest: " << (*maxBy(patients, year))->getName() << '\n';
@@ -714,7 +717,7 @@ namespace {
 		const auto longWords = countIf(words, [](const std::string& word) { return word.size() > 6; });
 		std::cout << "words longer than 6 letters: " << longWords << '\n';
 		std::cout << "longest word: " << *maxBy(words, [](const std::string& word) { return word.size(); }) << '\n';
-		if (const auto index = words.indexOf("nurse"))
+		if (const auto index = words.indexOf("nurse"); index.has_value())
 			std::cout << "\"nurse\" is at index " << *index << '\n';
 	}
 }
@@ -737,46 +740,46 @@ void exceptionDemo() {
 	std::vector<std::shared_ptr<Appoint>> appoints;
 	std::shared_ptr<Appoint> slot;
 
-	guarded([&] {
+	guarded([&slot, &doctor, &appoints] {
 		slot = std::make_shared<Appoint>(scheduleAppoint(doctor, "10.12.2026", "09:00"));
 		*doctor += slot;
 		appoints.push_back(slot);
 		});
 
 	std::cout << "\n1. Invalid data (phone number):\n";
-	guarded([&] { patient->setPhone("123"); });
+	guarded([&patient] { patient->setPhone("123"); });
 
 	std::cout << "\n2. Invalid data (date of the appointment):\n";
-	guarded([&] { Appoint broken{ doctor, "31.02.2026", "09:00" }; });
+	guarded([&doctor] { Appoint broken{ doctor, "31.02.2026", "09:00" }; });
 
 	std::cout << "\n3. Access to a non-existent object:\n";
-	guarded([&] { findPatient(patients, 99); });
+	guarded([&patients] { findPatient(patients, 99); });
 
 	std::cout << "\n4. Creating an object with an existing ID:\n";
-	guarded([&] { createPatient(patients, 1); });
+	guarded([&patients] { createPatient(patients, 1); });
 
 	std::cout << "\n5. Access outside the valid range:\n";
-	guarded([&] { doctor->hasPatient(5); });
+	guarded([&doctor] { doctor->hasPatient(5); });
 
 	std::cout << "\n6. Booking an appointment that is already occupied:\n";
-	guarded([&] {
+	guarded([&doctor, &patient] {
 		doctor->setPatient(0, patient);
 		std::cout << "First booking succeeded\n";
 		doctor->setPatient(0, patient);
 		});
 
 	std::cout << "\n7. Violation of a restriction (two appointments at the same time):\n";
-	guarded([&] { scheduleAppoint(doctor, "10.12.2026", "09:00"); });
+	guarded([&doctor] { scheduleAppoint(doctor, "10.12.2026", "09:00"); });
 
 	std::cout << "\n8. Breaking a link between objects:\n";
-	guarded([&] { removeDoctor(doctors, 0); });
-	guarded([&] { removePatient(patients, appoints, 0); });
+	guarded([&doctors] { removeDoctor(doctors, 0); });
+	guarded([&patients, &appoints] { removePatient(patients, appoints, 0); });
 
 	std::cout << "\n9. Invalid operation on an object:\n";
-	guarded([&] { *doctor += slot; });
+	guarded([&doctor, &slot] { *doctor += slot; });
 
 	std::cout << "\n10. Comparing incomparable appointments:\n";
-	guarded([&] {
+	guarded([&doctor, &patient] {
 		const Appoint first{ doctor, patient, "10.12.2026", "09:00" };
 		const Appoint second{ doctor, "10.12.2026", "10:00" };
 		const auto order = first <=> second;

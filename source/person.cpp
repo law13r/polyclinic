@@ -1,6 +1,7 @@
 #include "lab.h"
 #include "person.h"
 #include "appoint.h"
+#include <format>
 #include "InvalidDataException.h"
 #include "IndexOutOfRangeException.h"
 #include "ObjectNotFoundException.h"
@@ -85,11 +86,11 @@ void Person::writeAppoints() const {
 
 void Person::delAppoint(std::vector<std::shared_ptr<Appoint>>& list, int num) {
 	if (num < 0 || num >= static_cast<int>(appoints.size()))
-		throw IndexOutOfRangeException("Appointments of " + name, static_cast<long long>(num) + 1, appoints.size());
+		throw IndexOutOfRangeException(std::format("Appointments of {}", name), static_cast<long long>(num) + 1, appoints.size());
 	auto target = appoints[num];
 	auto it = std::ranges::find(list, target);
 	if (it == list.end())
-		throw BrokenLinkException("Appointment " + std::to_string(num + 1) + " of " + name + " is not registered in the common appointment list");
+		throw BrokenLinkException(std::format("Appointment {} of {} is not registered in the common appointment list", num + 1, name));
 	appoints.erase(appoints.begin() + num);
 	list.erase(it);
 	return;
@@ -106,14 +107,14 @@ Person& Person::operator+=(std::shared_ptr<Appoint> appoint) {
 	if (appoint == nullptr)
 		throw ObjectNotFoundException("Appointment is not specified");
 	if (std::ranges::find(appoints, appoint) != appoints.end())
-		throw InvalidOperationException("This appointment is already assigned to " + name);
+		throw InvalidOperationException(std::format("This appointment is already assigned to {}", name));
 	appoints.push_back(appoint);
 	return *this;
 }
 
 Person& Person::operator-=(std::shared_ptr<Appoint> appoint) {
 	if (std::ranges::find(appoints, appoint) == appoints.end())
-		throw ObjectNotFoundException("Appointment was not found in the list of " + name);
+		throw ObjectNotFoundException(std::format("Appointment was not found in the list of {}", name));
 	std::erase(appoints, appoint);
 	return *this;
 }

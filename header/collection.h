@@ -107,4 +107,4 @@ template <typename T, typename Proj>
 	requires std::invocable<Proj&, const T&>
 Collection<std::decay_t<std::invoke_result_t<Proj&, const T&>>> mapTo(const Collection<T>& source, Proj proj);
 
-#include "collection.tpp"
+#include "collection.tpp"

@@ -80,7 +80,7 @@ bool Collection<T>::removeAt(size_type index) {
 template <typename T>
 bool Collection<T>::remove(const T& value) requires std::equality_comparable<T> {
 	const auto index = indexOf(value);
-	return index && removeAt(*index);
+	return index.has_value() && removeAt(*index);
 }
 
 template <typename T>
@@ -149,7 +149,7 @@ template <typename Pred>
 	requires std::predicate<Pred&, const T&>
 T* Collection<T>::findIf(Pred pred) {
 	const auto index = indexIf(std::move(pred));
-	return index ? &items[*index] : nullptr;
+	return index.has_value() ? &items[*index] : nullptr;
 }
 
 template <typename T>
@@ -157,21 +157,21 @@ template <typename Pred>
 	requires std::predicate<Pred&, const T&>
 const T* Collection<T>::findIf(Pred pred) const {
 	const auto index = indexIf(std::move(pred));
-	return index ? &items[*index] : nullptr;
+	return index.has_value() ? &items[*index] : nullptr;
 }
 
 template <typename T>
 template <typename Key, typename Proj>
 	requires std::invocable<Proj&, const T&>
 T* Collection<T>::findByKey(const Key& key, Proj proj) {
-	return findIf([&](const T& item) { return std::invoke(proj, item) == key; });
+	return findIf([&key, &proj](const T& item) { return std::invoke(proj, item) == key; });
 }
 
 template <typename T>
 template <typename Key, typename Proj>
 	requires std::invocable<Proj&, const T&>
 const T* Collection<T>::findByKey(const Key& key, Proj proj) const {
-	return findIf([&](const T& item) { return std::invoke(proj, item) == key; });
+	return findIf([&key, &proj](const T& item) { return std::invoke(proj, item) == key; });
 }
 
 // ---- state ----

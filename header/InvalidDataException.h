@@ -7,7 +7,7 @@ private:
 	std::string value;
 public:
 	InvalidDataException(const std::string& field, const std::string& value, const std::string& reason)
-		: PolyclinicException("Invalid " + field + " \"" + value + "\": " + reason), field(field), value(value) {}
+		: PolyclinicException(std::format("Invalid {} \"{}\": {}", field, value, reason)), field(field), value(value) {}
 
 	const std::string& getField() const noexcept { return field; }
 	const std::string& getValue() const noexcept { return value; }
