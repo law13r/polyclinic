@@ -4,6 +4,10 @@
 #include <string>
 #include <string_view>
 
+// Journal of the program: a JSON file that contains an array of records
+//   {"date": "2026-12-17", "time": "14:03:22", "level": "INFO", "event": "..."}
+// A record of a caught exception also has the fields "exception" (class name) and "message".
+// Logging never throws: if the journal cannot be written, a warning is printed once and the program goes on.
 namespace logger {
 	inline constexpr const char* LOG_FILE = "polyclinic_log.json";
 
@@ -15,6 +19,7 @@ namespace logger {
 	void error(std::string_view event);
 	void exception(const std::exception& error);
 
+	// "YYYY-MM-DD HH:MM:SS" in local time (also used in the text report)
 	std::string timestamp();
 	std::string escapeJson(std::string_view text);
 }

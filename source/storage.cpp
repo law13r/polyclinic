@@ -22,13 +22,33 @@
 #include "FileException.h"
 #include "CorruptedFileException.h"
 
+// ---------------------------------------------------------------------------
+// File format (text, one record per line, strings in double quotes):
+//
+//   POLYCLINIC-STATE 1
+//   COUNTS <patients> <doctors> <nurses> <appointments>
+//   PATIENT <id> "<name>" "<date of birth>" "<phone>"
+//   DOCTOR  <id> "<name>" "<speciality>" "<office>" "<phone>"
+//   NURSE   <id> "<name>" "<office>" "<phone>" <doctor id or -1>
+//   APPOINT <id> <doctor id> <patient id or -1> "<date>" "<time>"
+//   LINKS   <DOCTOR|PATIENT|NURSE> <owner id> <appointment id> <appointment id> ...
+//   END
+//
+// The order of the sections is fixed (a record may refer only to the records above it).
+// LINKS keeps the personal lists of appointments in their original order.
+// ---------------------------------------------------------------------------
+
 namespace fs = std::filesystem;
 
 namespace {
 	constexpr std::string_view FORMAT_NAME = "POLYCLINIC-STATE";
 	constexpr int FORMAT_VERSION = 1;
 	constexpr int NO_LINK = -1;
+	// Value that the program itself puts into the fields of a freshly created object
+	// (see Patient(int), Doctor(int), Nurse(int)); the empty date of birth plays the same role.
 	constexpr std::string_view PLACEHOLDER = "default";
+
+	// ----- checks of single objects -----
 
 	void checkText(std::string_view field, std::string_view value) {
 		if (value.find_first_of("\r\n") != std::string_view::npos)
@@ -107,6 +127,10 @@ namespace {
 		return std::format("{} {}", appoint.getDate(), appoint.getTime());
 	}
 
+	// ----- writing files -----
+
+	// The new content goes to "<name>.tmp" first and replaces the target only after a successful write,
+	// so a failure in the middle never destroys the previous file.
 	void writeFileAtomically(const fs::path& target, const std::string& content) {
 		fs::path temporary = target;
 		temporary += ".tmp";
@@ -182,6 +206,8 @@ namespace {
 
 		out << "END\n";
 	}
+
+	// ----- reading files -----
 
 	class StateReader {
 	private:
@@ -341,6 +367,7 @@ namespace {
 				throw InvalidDataException("patient ID", std::to_string(patientId), "use -1 for a free appointment");
 			const auto doctor = findById(state.doctors, doctorId, "Doctor");
 			const auto patient = patientId == NO_LINK ? nullptr : findById(state.patients, patientId, "Patient");
+			// the constructor checks the date and the time
 			auto appoint = patient ? std::make_shared<Appoint>(doctor, patient, date, time) : std::make_shared<Appoint>(doctor, date, time);
 			if (appointsOverlap(*appoint, state.appoints))
 				throw AppointmentOverlapException(doctor->getName(), date, time);
@@ -377,7 +404,7 @@ namespace {
 			if (list.empty())
 				fail("the list of appointments is empty");
 			for (const auto& appoint : list)
-				*owner += appoint;
+				*owner += appoint;   // refuses a repeated appointment
 		}
 
 		void readEnd(std::istringstream& line) {
@@ -393,7 +420,7 @@ namespace {
 			std::istringstream line(rawLine);
 			std::string keyword;
 			if (!(line >> keyword) || keyword.front() == '#')
-				return;
+				return;   // blank line or comment
 			if (sawEnd)
 				fail("data after the END record");
 			if (!sawHeader) {
@@ -463,6 +490,10 @@ namespace {
 		}
 	};
 }
+
+// ---------------------------------------------------------------------------
+// Report
+// ---------------------------------------------------------------------------
 
 namespace {
 	std::vector<std::shared_ptr<Appoint>> sortedByTime(std::vector<std::shared_ptr<Appoint>> list) {
@@ -564,6 +595,10 @@ namespace {
 	}
 }
 
+// ---------------------------------------------------------------------------
+// Public interface
+// ---------------------------------------------------------------------------
+
 namespace storage {
 	bool fileExists(const fs::path& path) {
 		std::error_code ec;
@@ -606,6 +641,7 @@ namespace storage {
 			if (nurse->hasDoctor() && !isListed(state.doctors, nurse->getDoctor()))
 				throw BrokenLinkException(std::format("Nurse {} (ID {}) refers to a doctor that does not exist", nurse->getName(), nurse->getID()));
 
+		// personal lists: every entry is registered, none is repeated
 		const auto checkOwnedList = [&](const Person& owner) {
 			std::unordered_set<const Appoint*> seen;
 			for (const auto& appoint : owner.getAppoints()) {
@@ -632,6 +668,7 @@ namespace storage {
 		for (const auto& nurse : state.nurses)
 			checkOwnedList(*nurse);
 
+		// every appointment is in the schedule of its doctor
 		for (const auto& appoint : state.appoints) {
 			const auto doctor = appoint->getDoctor();
 			const auto schedule = doctor->getAppoints();
