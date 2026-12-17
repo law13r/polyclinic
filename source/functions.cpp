@@ -474,7 +474,7 @@ namespace {
 		appoints.push_back(newAppoint);
 	}
 
-	bool docAppointStep(std::shared_ptr<Doctor>& doctor, std::vector<std::shared_ptr<Patient>>& patients, std::vector<std::shared_ptr<Appoint>>& appoints) {
+	bool docAppointStep(const std::shared_ptr<Doctor>& doctor, std::vector<std::shared_ptr<Patient>>& patients, std::vector<std::shared_ptr<Appoint>>& appoints) {
 		if (doctor->hasNoAppoints())
 			std::cout << "This doctor does not have appointments." << '\n';
 		else
