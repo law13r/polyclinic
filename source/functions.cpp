@@ -110,38 +110,40 @@ namespace {
 	}
 }
 
+namespace {
+	bool mainMenuStep(std::vector<std::shared_ptr<Patient>>& patients, std::vector<std::shared_ptr<Doctor>>& doctors, std::vector<std::shared_ptr<Appoint>>& appoints) {
+		std::cout << "\t\tPolyclinic\n1 - sign in as patient\n2 - sign in as doctor\n3 - sign in as admin\n4 - polymorphism demo\n5 - collection demo\n6 - exception demo\n7 - quit program\n";
+		switch (const int choice = readInt()) {
+		case 1:
+			patientMenu();
+			return false;
+		case 2:
+			doctorMenu();
+			return false;
+		case 3:
+			adminMenu(patients, doctors, appoints);
+			return false;
+		case 4:
+			polymorphismDemo();
+			return false;
+		case 5:
+			collectionDemo();
+			return false;
+		case 6:
+			exceptionDemo();
+			return false;
+		case 7:
+			return true;
+		default:
+			badChoice(choice);
+		}
+	}
+}
+
 void mainMenu(std::vector<std::shared_ptr<Patient>>& patients, std::vector<std::shared_ptr<Doctor>>& doctors, std::vector<std::shared_ptr<Appoint>>& appoints) {
 	bool finished = false;
-	while (!finished) {
-		guarded([&finished, &patients, &doctors, &appoints] {
-			std::cout << "\t\tPolyclinic\n1 - sign in as patient\n2 - sign in as doctor\n3 - sign in as admin\n4 - polymorphism demo\n5 - collection demo\n6 - exception demo\n7 - quit program\n";
-			switch (const int choice = readInt()) {
-			case 1:
-				patientMenu();
-				break;
-			case 2:
-				doctorMenu();
-				break;
-			case 3:
-				adminMenu(patients, doctors, appoints);
-				break;
-			case 4:
-				polymorphismDemo();
-				break;
-			case 5:
-				collectionDemo();
-				break;
-			case 6:
-				exceptionDemo();
-				break;
-			case 7:
-				finished = true;
-				break;
-			default:
-				badChoice(choice);
-			}
-			});
-	}
+	while (!finished)
+		guarded([&finished, &patients, &doctors, &appoints] { finished = mainMenuStep(patients, doctors, appoints); });
 }
 
 void patientMenu() {
@@ -152,26 +154,28 @@ void doctorMenu() {
 	std::cout << "In progress..." << '\n';
 }
 
+namespace {
+	bool adminMenuStep(std::vector<std::shared_ptr<Patient>>& patients, std::vector<std::shared_ptr<Doctor>>& doctors, std::vector<std::shared_ptr<Appoint>>& appoints) {
+		std::cout << "\t\tAdmin menu\n1 - display doctors list\n2 - display patients list\n3 - cancel\n";
+		switch (const int choice = readInt()) {
+		case 1:
+			doctorsManagement(doctors, patients, appoints);
+			return false;
+		case 2:
+			patientsManagement(patients, appoints);
+			return false;
+		case 3:
+			return true;
+		default:
+			badChoice(choice);
+		}
+	}
+}
+
 void adminMenu(std::vector<std::shared_ptr<Patient>>& patients, std::vector<std::shared_ptr<Doctor>>& doctors, std::vector<std::shared_ptr<Appoint>>& appoints) {
 	bool finished = false;
-	while (!finished) {
-		guarded([&finished, &patients, &doctors, &appoints] {
-			std::cout << "\t\tAdmin menu\n1 - display doctors list\n2 - display patients list\n3 - cancel\n";
-			switch (const int choice = readInt()) {
-			case 1:
-				doctorsManagement(doctors, patients, appoints);
-				break;
-			case 2:
-				patientsManagement(patients, appoints);
-				break;
-			case 3:
-				finished = true;
-				break;
-			default:
-				badChoice(choice);
-			}
-			});
-	}
+	while (!finished)
+		guarded([&finished, &patients, &doctors, &appoints] { finished = adminMenuStep(patients, doctors, appoints); });
 }
 
 void doctorsManagement(std::vector<std::shared_ptr<Doctor>>& doctors, std::vector<std::shared_ptr<Patient>>& patients, std::vector<std::shared_ptr<Appoint>>& appoints) {
@@ -453,49 +457,60 @@ void enter(const std::shared_ptr<Doctor>& doctor) {
 	inputField("Enter office: ", [&doctor](const std::string& value) { doctor->setOffice(value); });
 }
 
+namespace {
+	void bookPatient(const std::shared_ptr<Doctor>& doctor, std::vector<std::shared_ptr<Patient>>& patients) {
+		std::cout << "Enter number of the appointment from the list: ";
+		const int num = readListNumber(doctor->getAppoints().size());
+		std::cout << "Enter patient ID: ";
+		const int patID = readInt();
+		doctor->setPatient(num, findPatient(patients, patID));
+	}
+
+	void cancelAppoint(const std::shared_ptr<Doctor>& doctor, std::vector<std::shared_ptr<Appoint>>& appoints) {
+		std::cout << "Enter number of the appointment from the list: ";
+		const int num = readListNumber(doctor->getAppoints().size());
+		doctor->delAppoint(appoints, num);
+	}
+
+	void registerAppoint(std::shared_ptr<Doctor>& doctor, std::vector<std::shared_ptr<Appoint>>& appoints) {
+		auto newAppoint = std::make_shared<Appoint>(addAppoint(doctor));
+		*doctor += newAppoint;
+		appoints.push_back(newAppoint);
+	}
+
+	bool docAppointStep(std::shared_ptr<Doctor>& doctor, std::vector<std::shared_ptr<Patient>>& patients, std::vector<std::shared_ptr<Appoint>>& appoints) {
+		if (doctor->hasNoAppoints())
+			std::cout << "This doctor does not have appointments." << '\n';
+		else
+			doctor->writeAppoints();
+		std::cout << "1 - add appointment\n2 - add patient to appointment\n3 - delete appointment\n4 - sort appointments\n5 - cancel\n";
+		switch (const int choice = readInt()) {
+		case 1:
+			registerAppoint(doctor, appoints);
+			return false;
+		case 2:
+			bookPatient(doctor, patients);
+			return false;
+		case 3:
+			cancelAppoint(doctor, appoints);
+			return false;
+		case 4:
+			doctor->sortAppoints();
+			return false;
+		case 5:
+			return true;
+		default:
+			badChoice(choice);
+		}
+	}
+}
+
 void docAppointManagement(std::shared_ptr<Doctor>& doctor, std::vector<std::shared_ptr<Patient>>& patients, std::vector<std::shared_ptr<Appoint>>& appoints) {
 	if (!doctor)
 		throw ObjectNotFoundException("Doctor is not specified");
 	bool finished = false;
-	while (!finished) {
-		guarded([&doctor, &patients, &appoints, &finished] {
-			if (doctor->hasNoAppoints())
-				std::cout << "This doctor does not have appointments." << '\n';
-			else
-				doctor->writeAppoints();
-			std::cout << "1 - add appointment\n2 - add patient to appointment\n3 - delete appointment\n4 - sort appointments\n5 - cancel\n";
-			switch (const int choice = readInt()) {
-			case 1: {
-				auto newAppoint = std::make_shared<Appoint>(addAppoint(doctor));
-				*doctor += newAppoint;
-				appoints.push_back(newAppoint);
-				break;
-			}
-			case 2: {
-				std::cout << "Enter number of the appointment from the list: ";
-				const int num = readListNumber(doctor->getAppoints().size());
-				std::cout << "Enter patient ID: ";
-				const int patID = readInt();
-				doctor->setPatient(num, findPatient(patients, patID));
-				break;
-			}
-			case 3: {
-				std::cout << "Enter number of the appointment from the list: ";
-				const int num = readListNumber(doctor->getAppoints().size());
-				doctor->delAppoint(appoints, num);
-				break;
-			}
-			case 4:
-				doctor->sortAppoints();
-				break;
-			case 5:
-				finished = true;
-				break;
-			default:
-				badChoice(choice);
-			}
-			});
-	}
+	while (!finished)
+		guarded([&finished, &doctor, &patients, &appoints] { finished = docAppointStep(doctor, patients, appoints); });
 }
 
 Appoint addAppoint(std::shared_ptr<Doctor>& doctor) {
