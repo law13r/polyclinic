@@ -468,7 +468,7 @@ namespace {
 		doctor->delAppoint(appoints, num);
 	}
 
-	void registerAppoint(std::shared_ptr<Doctor>& doctor, std::vector<std::shared_ptr<Appoint>>& appoints) {
+	void registerAppoint(const std::shared_ptr<Doctor>& doctor, std::vector<std::shared_ptr<Appoint>>& appoints) {
 		auto newAppoint = std::make_shared<Appoint>(addAppoint(doctor));
 		*doctor += newAppoint;
 		appoints.push_back(newAppoint);
