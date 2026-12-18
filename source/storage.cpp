@@ -15,6 +15,7 @@
 #include "nurse.h"
 #include "appoint.h"
 #include "logger.h"
+#include "analytics.h"
 #include "InvalidDataException.h"
 #include "DuplicateIdException.h"
 #include "ObjectNotFoundException.h"
@@ -555,41 +556,6 @@ namespace {
 			writer(out, item);
 	}
 
-	void writeSpecialityStatistics(std::ostream& out, const SystemState& state) {
-		struct Row { std::size_t doctors = 0; std::size_t appoints = 0; std::size_t booked = 0; };
-		std::map<std::string, Row, std::less<>> bySpeciality;
-		for (const auto& doctor : state.doctors) {
-			Row& row = bySpeciality[doctor->getSpec()];
-			++row.doctors;
-			row.appoints += doctor->getAppoints().size();
-			row.booked += doctor->bookedAppointsCount();
-		}
-		out << "   By speciality:\n";
-		if (bySpeciality.empty())
-			out << "     (no data)\n";
-		for (const auto& [speciality, row] : bySpeciality)
-			out << std::format("     {:<20} doctors: {}, appointments: {}, booked: {}\n", speciality, row.doctors, row.appoints, row.booked);
-	}
-
-	void writeBusiestDoctor(std::ostream& out, const SystemState& state) {
-		if (const auto busiest = std::ranges::max_element(state.doctors, {}, [](const auto& doctor) { return doctor->calculateBusyMinutes(); });
-			busiest != state.doctors.end() && (*busiest)->calculateBusyMinutes() > 0)
-			out << std::format("   Busiest doctor: {} ({} min)\n", (*busiest)->getName(), (*busiest)->calculateBusyMinutes());
-		else
-			out << "   Busiest doctor: none (no booked appointments)\n";
-	}
-
-	void writeMostVisits(std::ostream& out, const SystemState& state) {
-		std::map<int, std::size_t> visitsByPatient;
-		for (const auto& appoint : state.appoints)
-			if (const auto patient = appoint->getPatient())
-				++visitsByPatient[patient->getID()];
-		if (const auto most = std::ranges::max_element(visitsByPatient, {}, [](const auto& entry) { return entry.second; }); most != visitsByPatient.end())
-			out << std::format("   Most visits: {} ({} visits)\n", findById(state.patients, most->first, "Patient")->getName(), most->second);
-		else
-			out << "   Most visits: none\n";
-	}
-
 	void writeReportText(std::ostream& out, const SystemState& state) {
 		out << "==================== POLYCLINIC REPORT ====================\n";
 		out << "Generated: " << logger::timestamp() << "\n\n";
@@ -600,9 +566,7 @@ namespace {
 		out << '\n';
 		writeSection(out, "4. NURSES", state.nurses, [](std::ostream& os, const auto& nurse) { writeNurse(os, *nurse); });
 		out << "\n5. STATISTICS\n";
-		writeSpecialityStatistics(out, state);
-		writeBusiestDoctor(out, state);
-		writeMostVisits(out, state);
+		analytics::writeStatistics(out, state);
 		out << "\n================== END OF REPORT ==================\n";
 	}
 }

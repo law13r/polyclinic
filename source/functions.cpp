@@ -1,12 +1,14 @@
 #include "lab.h"
 #include <format>
 #include <cctype>
+#include <charconv>
 #include "patient.h"
 #include "doctor.h"
 #include "nurse.h"
 #include "appoint.h"
 #include "collection.h"
 #include "storage.h"
+#include "analytics.h"
 #include "logger.h"
 #include "PolyclinicException.h"
 #include "InvalidDataException.h"
@@ -21,7 +23,7 @@
 #include "FileException.h"
 #include "CorruptedFileException.h"
 #include "InvalidOperationException.h"
-#include "IncomparableAppointmentsException.h"
+#include "incomparableAppointmentsException.h"
 
 namespace {
 	int readInt() {
@@ -141,8 +143,125 @@ namespace {
 }
 
 namespace {
+	std::string readText(std::string_view prompt) {
+		std::cout << prompt;
+		return readLine();
+	}
+
+	std::optional<int> readOptionalYear(std::string_view prompt) {
+		const std::string text = readText(prompt);
+		if (isBlank(text))
+			return std::nullopt;
+		int year = 0;
+		const auto [stop, error] = std::from_chars(text.data(), text.data() + text.size(), year);
+		if (error != std::errc{} || stop != text.data() + text.size())
+			throw InvalidInputException("a year (whole number) was expected");
+		return year;
+	}
+
+	void searchDoctors(const SystemState& state) {
+		const auto known = analytics::specialities(state);
+		std::cout << "Specialities in the system:";
+		std::ranges::for_each(known, [](const std::string& speciality) { std::cout << ' ' << speciality << ';'; });
+		std::cout << "\nEnter the criteria (an empty line skips a criterion)\n";
+		const analytics::DoctorQuery query{ readText("Speciality: "), readText("Part of the name: "), readText("Office: ") };
+		const auto found = analytics::findDoctors(state, query);
+		std::cout << std::format("Found: {}\n", found.size());
+		analytics::listDoctors(std::cout, found);
+		logger::info(std::format("Doctors searched: {} found", found.size()));
+	}
+
+	void searchPatients(const SystemState& state) {
+		std::cout << "Enter the criteria (an empty line skips a criterion)\n";
+		analytics::PatientQuery query;
+		query.namePart = readText("Part of the name: ");
+		query.bornFrom = readOptionalYear("Born in the year or later: ");
+		query.bornTo = readOptionalYear("Born in the year or earlier: ");
+		const auto found = analytics::findPatients(state, query);
+		std::cout << std::format("Found: {}\n", found.size());
+		analytics::listPatients(std::cout, found);
+		logger::info(std::format("Patients searched: {} found", found.size()));
+	}
+
+	bool readDescending() {
+		std::cout << "Order: 1 - ascending, 2 - descending\n";
+		return readListNumber(2) == 1;
+	}
+
+	void sortDoctors(const SystemState& state) {
+		std::cout << "Sort by: 1 - ID, 2 - name, 3 - speciality, 4 - office, 5 - busy time\n";
+		const auto field = static_cast<analytics::DoctorSort>(readListNumber(5));
+		const bool descending = readDescending();
+		analytics::listDoctors(std::cout, analytics::sortedDoctors(state, field, descending));
+		logger::info("Doctors sorted");
+	}
+
+	void sortPatients(const SystemState& state) {
+		std::cout << "Sort by: 1 - ID, 2 - name, 3 - date of birth\n";
+		const auto field = static_cast<analytics::PatientSort>(readListNumber(3));
+		const bool descending = readDescending();
+		analytics::listPatients(std::cout, analytics::sortedPatients(state, field, descending));
+		logger::info("Patients sorted");
+	}
+
+	void showRecentActions() {
+		const auto& recent = logger::recentEvents();
+		std::cout << std::format("Last actions ({}):\n", recent.size());
+		std::ranges::for_each(recent, [](const std::string& event) { std::cout << "   " << event << '\n'; });
+	}
+
+	bool analyticsMenuStep(const SystemState& state) {
+		std::cout << "\t\tSearch and statistics\n1 - search doctors\n2 - search patients\n3 - sort doctors\n4 - sort patients\n5 - oldest/youngest patient, busiest/least busy doctor\n6 - count objects\n7 - group doctors by speciality\n8 - group appointments by date\n9 - statistics\n10 - last actions\n11 - back\n";
+		const int choice = readInt();
+		logger::info(std::format("Search and statistics menu: item {} selected", choice));
+		switch (choice) {
+		case 1:
+			searchDoctors(state);
+			return false;
+		case 2:
+			searchPatients(state);
+			return false;
+		case 3:
+			sortDoctors(state);
+			return false;
+		case 4:
+			sortPatients(state);
+			return false;
+		case 5:
+			analytics::printExtremes(std::cout, state);
+			return false;
+		case 6:
+			analytics::printCounts(std::cout, analytics::countObjects(state));
+			return false;
+		case 7:
+			analytics::printDoctorGroups(std::cout, analytics::doctorsBySpeciality(state));
+			return false;
+		case 8:
+			analytics::printAppointmentGroups(std::cout, analytics::appointmentsByDate(state));
+			return false;
+		case 9:
+			analytics::writeStatistics(std::cout, state);
+			return false;
+		case 10:
+			showRecentActions();
+			return false;
+		case 11:
+			return true;
+		default:
+			badChoice(choice);
+		}
+	}
+
+	void analyticsMenu(const SystemState& state) {
+		bool finished = false;
+		while (!finished)
+			guarded([&finished, &state] { finished = analyticsMenuStep(state); });
+	}
+}
+
+namespace {
 	bool mainMenuStep(SystemState& state) {
-		std::cout << "\t\tPolyclinic\n1 - sign in as patient\n2 - sign in as doctor\n3 - sign in as admin\n4 - polymorphism demo\n5 - collection demo\n6 - exception demo\n7 - save state to file\n8 - load state from file\n9 - create text report\n10 - quit program\n";
+		std::cout << "\t\tPolyclinic\n1 - sign in as patient\n2 - sign in as doctor\n3 - sign in as admin\n4 - polymorphism demo\n5 - collection demo\n6 - exception demo\n7 - save state to file\n8 - load state from file\n9 - create text report\n10 - search and statistics\n11 - quit program\n";
 		const int choice = readInt();
 		logger::info(std::format("Main menu: item {} selected", choice));
 		switch (choice) {
@@ -179,6 +298,9 @@ namespace {
 			std::cout << std::format("Report written to \"{}\".\n", storage::REPORT_FILE);
 			return false;
 		case 10:
+			analyticsMenu(state);
+			return false;
+		case 11:
 			return true;
 		default:
 			badChoice(choice);

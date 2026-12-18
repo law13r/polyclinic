@@ -23,6 +23,8 @@ namespace {
 	struct LogState {
 		fs::path path = logger::LOG_FILE;
 		bool failureReported = false;
+		// A deque: a new action is added at the end, the oldest one is dropped at the front, both in O(1).
+		std::deque<std::string> recent;
 	};
 
 	// The only mutable data of the module, reachable through this function instead of a global variable.
@@ -140,6 +142,12 @@ namespace {
 
 	void write(std::string_view level, std::string_view event, std::string_view exceptionType = {}, std::string_view message = {}) {
 		LogState& current = state();
+		std::string shortText = now("{:%Y-%m-%d %H:%M:%S}") + " [" + std::string(level) + "] " + std::string(event);
+		if (!exceptionType.empty())
+			shortText += ": " + std::string(exceptionType) + ": " + std::string(message);
+		current.recent.push_back(std::move(shortText));
+		if (current.recent.size() > logger::MAX_RECENT)
+			current.recent.pop_front();
 		try {
 			append(makeEntry(level, event, exceptionType, message));
 			current.failureReported = false;
@@ -160,6 +168,10 @@ namespace logger {
 
 	const fs::path& getFile() {
 		return state().path;
+	}
+
+	const std::deque<std::string>& recentEvents() {
+		return state().recent;
 	}
 
 	void info(std::string_view event) {

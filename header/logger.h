@@ -1,4 +1,5 @@
 #pragma once
+#include <deque>
 #include <exception>
 #include <filesystem>
 #include <string>
@@ -18,6 +19,10 @@ namespace logger {
 	void warning(std::string_view event);
 	void error(std::string_view event);
 	void exception(const std::exception& error);
+
+	// The last actions of this run (at most MAX_RECENT), oldest first.
+	inline constexpr std::size_t MAX_RECENT = 10;
+	const std::deque<std::string>& recentEvents();
 
 	// "YYYY-MM-DD HH:MM:SS" in local time (also used in the text report)
 	std::string timestamp();
