@@ -2,6 +2,7 @@
 #include <array>
 #include <charconv>
 #include <fstream>
+#include <iterator>
 #include <iomanip>
 #include <map>
 #include <set>
@@ -266,8 +267,7 @@ namespace {
 		void readHeader(std::istringstream& line, const std::string& keyword) {
 			if (keyword != FORMAT_NAME)
 				fail("this is not a polyclinic state file (the header is missing)");
-			const int version = integer(line, "format version");
-			if (version != FORMAT_VERSION)
+			if (const int version = integer(line, "format version"); version != FORMAT_VERSION)
 				fail(std::format("unsupported format version {} (expected {})", version, FORMAT_VERSION));
 			endOfLine(line);
 			sawHeader = true;
@@ -371,7 +371,7 @@ namespace {
 			auto appoint = patient ? std::make_shared<Appoint>(doctor, patient, date, time) : std::make_shared<Appoint>(doctor, date, time);
 			if (appointsOverlap(*appoint, state.appoints))
 				throw AppointmentOverlapException(doctor->getName(), date, time);
-			appointById.emplace(id, appoint);
+			appointById.try_emplace(id, appoint);
 			state.appoints.push_back(appoint);
 		}
 
@@ -409,8 +409,7 @@ namespace {
 
 		void readEnd(std::istringstream& line) {
 			endOfLine(line);
-			const std::array<std::size_t, 4> found{ state.patients.size(), state.doctors.size(), state.nurses.size(), state.appoints.size() };
-			if (found != expected)
+			if (const std::array<std::size_t, 4> found{ state.patients.size(), state.doctors.size(), state.nurses.size(), state.appoints.size() }; found != expected)
 				fail(std::format("COUNTS says {}/{}/{}/{} (patients/doctors/nurses/appointments), but the file holds {}/{}/{}/{}",
 					expected[0], expected[1], expected[2], expected[3], found[0], found[1], found[2], found[3]));
 			sawEnd = true;
@@ -496,7 +495,9 @@ namespace {
 // ---------------------------------------------------------------------------
 
 namespace {
-	std::vector<std::shared_ptr<Appoint>> sortedByTime(std::vector<std::shared_ptr<Appoint>> list) {
+	using AppointList = std::vector<std::shared_ptr<Appoint>>;
+
+	AppointList sortedByTime(AppointList list) {
 		std::ranges::stable_sort(list, [](const std::shared_ptr<Appoint>& a, const std::shared_ptr<Appoint>& b) {
 			return a->compareByTime(*b) < 0;
 			});
@@ -507,61 +508,56 @@ namespace {
 		return patient ? std::format("{} (patient #{})", patient->getName(), patient->getID()) : "free";
 	}
 
-	void writeReportText(std::ostream& out, const SystemState& state) {
+	void writeSummary(std::ostream& out, const SystemState& state) {
 		const auto booked = static_cast<std::size_t>(std::ranges::count_if(state.appoints, [](const auto& appoint) { return appoint->hasPatient(); }));
-
-		out << "==================== POLYCLINIC REPORT ====================\n";
-		out << "Generated: " << logger::timestamp() << "\n\n";
-
 		out << "1. SUMMARY\n";
 		out << std::format("   Patients:      {}\n", state.patients.size());
 		out << std::format("   Doctors:       {}\n", state.doctors.size());
 		out << std::format("   Nurses:        {}\n", state.nurses.size());
 		out << std::format("   Appointments:  {} (booked: {}, free: {})\n\n", state.appoints.size(), booked, state.appoints.size() - booked);
+	}
 
-		out << "2. DOCTORS\n";
-		if (state.doctors.empty())
-			out << "   (none)\n";
-		for (const auto& doctor : state.doctors) {
-			const auto list = doctor->getAppoints();
-			out << std::format("   [#{}] {}\n", doctor->getID(), doctor->getName());
-			out << std::format("        speciality: {}, office: {}, phone: {}\n", doctor->getSpec(), doctor->getOffice(), doctor->getPhone());
-			out << std::format("        appointments: {} (booked: {}), busy time: {} min\n", list.size(), doctor->bookedAppointsCount(), doctor->calculateBusyMinutes());
-			for (const auto& appoint : sortedByTime(list))
-				out << std::format("          {}  {}\n", describe(*appoint), patientLabel(appoint->hasPatient() ? appoint->getPatient() : nullptr));
+	void writeDoctor(std::ostream& out, const Doctor& doctor) {
+		const auto list = doctor.getAppoints();
+		out << std::format("   [#{}] {}\n", doctor.getID(), doctor.getName());
+		out << std::format("        speciality: {}, office: {}, phone: {}\n", doctor.getSpec(), doctor.getOffice(), doctor.getPhone());
+		out << std::format("        appointments: {} (booked: {}), busy time: {} min\n", list.size(), doctor.bookedAppointsCount(), doctor.calculateBusyMinutes());
+		for (const auto& appoint : sortedByTime(list))
+			out << std::format("          {}  {}\n", describe(*appoint), patientLabel(appoint->hasPatient() ? appoint->getPatient() : nullptr));
+	}
+
+	void writePatient(std::ostream& out, const SystemState& state, const std::shared_ptr<Patient>& patient) {
+		AppointList visits;
+		std::ranges::copy_if(state.appoints, std::back_inserter(visits), [&patient](const auto& appoint) { return appoint->getPatient() == patient; });
+		const std::string doB = patient->getDoB();
+		out << std::format("   [#{}] {}\n", patient->getID(), patient->getName());
+		out << std::format("        date of birth: {}, phone: {}\n", doB.empty() ? "not set" : doB, patient->getPhone());
+		out << std::format("        booked appointments: {}\n", visits.size());
+		for (const auto& appoint : sortedByTime(visits)) {
+			const auto doctor = appoint->getDoctor();
+			out << std::format("          {}  Dr. {} ({}, office {})\n", describe(*appoint), doctor->getName(), doctor->getSpec(), doctor->getOffice());
 		}
+	}
 
-		out << "\n3. PATIENTS\n";
-		if (state.patients.empty())
+	void writeNurse(std::ostream& out, const Nurse& nurse) {
+		const auto doctor = nurse.getDoctor();
+		out << std::format("   [#{}] {}\n", nurse.getID(), nurse.getName());
+		out << std::format("        office: {}, phone: {}, doctor: {}\n", nurse.getOffice(), nurse.getPhone(), doctor ? doctor->getName() : "none");
+		out << std::format("        busy time: {} min\n", nurse.calculateBusyMinutes());
+	}
+
+	template <typename T, typename Writer>
+	void writeSection(std::ostream& out, std::string_view title, const std::vector<std::shared_ptr<T>>& items, Writer writer) {
+		out << title << '\n';
+		if (items.empty())
 			out << "   (none)\n";
-		for (const auto& patient : state.patients) {
-			std::vector<std::shared_ptr<Appoint>> visits;
-			for (const auto& appoint : state.appoints)
-				if (appoint->getPatient() == patient)
-					visits.push_back(appoint);
-			const std::string doB = patient->getDoB();
-			out << std::format("   [#{}] {}\n", patient->getID(), patient->getName());
-			out << std::format("        date of birth: {}, phone: {}\n", doB.empty() ? "not set" : doB, patient->getPhone());
-			out << std::format("        booked appointments: {}\n", visits.size());
-			for (const auto& appoint : sortedByTime(visits)) {
-				const auto doctor = appoint->getDoctor();
-				out << std::format("          {}  Dr. {} ({}, office {})\n", describe(*appoint), doctor->getName(), doctor->getSpec(), doctor->getOffice());
-			}
-		}
+		for (const auto& item : items)
+			writer(out, item);
+	}
 
-		out << "\n4. NURSES\n";
-		if (state.nurses.empty())
-			out << "   (none)\n";
-		for (const auto& nurse : state.nurses) {
-			const auto doctor = nurse->getDoctor();
-			out << std::format("   [#{}] {}\n", nurse->getID(), nurse->getName());
-			out << std::format("        office: {}, phone: {}, doctor: {}\n", nurse->getOffice(), nurse->getPhone(), doctor ? doctor->getName() : "none");
-			out << std::format("        busy time: {} min\n", nurse->calculateBusyMinutes());
-		}
-
-		out << "\n5. STATISTICS\n";
+	void writeSpecialityStatistics(std::ostream& out, const SystemState& state) {
 		struct Row { std::size_t doctors = 0; std::size_t appoints = 0; std::size_t booked = 0; };
-		std::map<std::string, Row> bySpeciality;
+		std::map<std::string, Row, std::less<>> bySpeciality;
 		for (const auto& doctor : state.doctors) {
 			Row& row = bySpeciality[doctor->getSpec()];
 			++row.doctors;
@@ -573,25 +569,133 @@ namespace {
 			out << "     (no data)\n";
 		for (const auto& [speciality, row] : bySpeciality)
 			out << std::format("     {:<20} doctors: {}, appointments: {}, booked: {}\n", speciality, row.doctors, row.appoints, row.booked);
+	}
 
-		const auto busiest = std::ranges::max_element(state.doctors, {}, [](const auto& doctor) { return doctor->calculateBusyMinutes(); });
-		if (busiest != state.doctors.end() && (*busiest)->calculateBusyMinutes() > 0)
+	void writeBusiestDoctor(std::ostream& out, const SystemState& state) {
+		if (const auto busiest = std::ranges::max_element(state.doctors, {}, [](const auto& doctor) { return doctor->calculateBusyMinutes(); });
+			busiest != state.doctors.end() && (*busiest)->calculateBusyMinutes() > 0)
 			out << std::format("   Busiest doctor: {} ({} min)\n", (*busiest)->getName(), (*busiest)->calculateBusyMinutes());
 		else
 			out << "   Busiest doctor: none (no booked appointments)\n";
+	}
 
+	void writeMostVisits(std::ostream& out, const SystemState& state) {
 		std::map<int, std::size_t> visitsByPatient;
 		for (const auto& appoint : state.appoints)
 			if (const auto patient = appoint->getPatient())
 				++visitsByPatient[patient->getID()];
-		const auto most = std::ranges::max_element(visitsByPatient, {}, [](const auto& entry) { return entry.second; });
-		if (most != visitsByPatient.end()) {
-			const auto patient = findById(state.patients, most->first, "Patient");
-			out << std::format("   Most visits: {} ({} visits)\n", patient->getName(), most->second);
-		}
+		if (const auto most = std::ranges::max_element(visitsByPatient, {}, [](const auto& entry) { return entry.second; }); most != visitsByPatient.end())
+			out << std::format("   Most visits: {} ({} visits)\n", findById(state.patients, most->first, "Patient")->getName(), most->second);
 		else
 			out << "   Most visits: none\n";
+	}
+
+	void writeReportText(std::ostream& out, const SystemState& state) {
+		out << "==================== POLYCLINIC REPORT ====================\n";
+		out << "Generated: " << logger::timestamp() << "\n\n";
+		writeSummary(out, state);
+		writeSection(out, "2. DOCTORS", state.doctors, [](std::ostream& os, const auto& doctor) { writeDoctor(os, *doctor); });
+		out << '\n';
+		writeSection(out, "3. PATIENTS", state.patients, [&state](std::ostream& os, const auto& patient) { writePatient(os, state, patient); });
+		out << '\n';
+		writeSection(out, "4. NURSES", state.nurses, [](std::ostream& os, const auto& nurse) { writeNurse(os, *nurse); });
+		out << "\n5. STATISTICS\n";
+		writeSpecialityStatistics(out, state);
+		writeBusiestDoctor(out, state);
+		writeMostVisits(out, state);
 		out << "\n================== END OF REPORT ==================\n";
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Checks of the whole state (steps of storage::validate)
+// ---------------------------------------------------------------------------
+
+namespace {
+	using Registered = std::unordered_set<const Appoint*>;
+
+	void checkEntities(const SystemState& state) {
+		checkUniqueIds(state.patients, "Patient");
+		checkUniqueIds(state.doctors, "Doctor");
+		checkUniqueIds(state.nurses, "Nurse");
+		if (std::ranges::any_of(state.appoints, [](const auto& appoint) { return !appoint; }))
+			throw ObjectNotFoundException("Appointment list contains an empty element");
+		for (const auto& patient : state.patients)
+			checkPatient(*patient);
+		for (const auto& doctor : state.doctors)
+			checkDoctor(*doctor);
+		for (const auto& nurse : state.nurses)
+			checkNurse(*nurse);
+	}
+
+	void checkAppointLinks(const SystemState& state, const Appoint& appoint) {
+		if (!isListed(state.doctors, appoint.getDoctor()))
+			throw BrokenLinkException(std::format("Appointment {} refers to a doctor that does not exist", describe(appoint)));
+		if (appoint.hasPatient() && !isListed(state.patients, appoint.getPatient()))
+			throw BrokenLinkException(std::format("Appointment {} refers to a patient that does not exist", describe(appoint)));
+	}
+
+	Registered checkAppoints(const SystemState& state) {
+		Registered registered;
+		for (const auto& appoint : state.appoints) {
+			if (!registered.insert(appoint.get()).second)
+				throw InvalidDataException("appointment", describe(*appoint), "the same appointment is registered twice");
+			checkAppoint(*appoint);
+			checkAppointLinks(state, *appoint);
+		}
+		return registered;
+	}
+
+	void checkNoOverlaps(const SystemState& state) {
+		for (std::size_t i = 0; i < state.appoints.size(); ++i)
+			for (std::size_t j = i + 1; j < state.appoints.size(); ++j)
+				if (appointsOverlap(*state.appoints[i], { state.appoints[j] }))
+					throw AppointmentOverlapException(state.appoints[i]->getDoctor()->getName(), state.appoints[i]->getDate(), state.appoints[i]->getTime());
+	}
+
+	void checkNurseLinks(const SystemState& state) {
+		for (const auto& nurse : state.nurses)
+			if (nurse->hasDoctor() && !isListed(state.doctors, nurse->getDoctor()))
+				throw BrokenLinkException(std::format("Nurse {} (ID {}) refers to a doctor that does not exist", nurse->getName(), nurse->getID()));
+	}
+
+	// every entry of a personal list is registered and none is repeated
+	void checkOwnedList(const Person& owner, const Registered& registered) {
+		Registered seen;
+		for (const auto& appoint : owner.getAppoints()) {
+			if (!appoint)
+				throw InvalidDataException("appointments", "null element", "the list contains an empty appointment");
+			if (!registered.contains(appoint.get()))
+				throw BrokenLinkException(std::format("{} {} (ID {}) has appointment {} that is not in the common list", owner.getType(), owner.getName(), owner.getID(), describe(*appoint)));
+			if (!seen.insert(appoint.get()).second)
+				throw InvalidDataException("appointments", describe(*appoint), std::format("repeated in the list of {} (ID {})", owner.getName(), owner.getID()));
+		}
+	}
+
+	void checkPersonalLists(const SystemState& state, const Registered& registered) {
+		for (const auto& doctor : state.doctors) {
+			checkOwnedList(*doctor, registered);
+			for (const auto& appoint : doctor->getAppoints())
+				if (appoint->getDoctor() != doctor)
+					throw BrokenLinkException(std::format("Appointment {} is in the schedule of doctor {} (ID {}), but belongs to another doctor", describe(*appoint), doctor->getName(), doctor->getID()));
+		}
+		for (const auto& patient : state.patients) {
+			checkOwnedList(*patient, registered);
+			for (const auto& appoint : patient->getAppoints())
+				if (appoint->getPatient() != patient)
+					throw BrokenLinkException(std::format("Appointment {} is in the list of patient {} (ID {}), but is booked by someone else", describe(*appoint), patient->getName(), patient->getID()));
+		}
+		for (const auto& nurse : state.nurses)
+			checkOwnedList(*nurse, registered);
+	}
+
+	// every appointment is in the schedule of its doctor
+	void checkSchedules(const SystemState& state) {
+		for (const auto& appoint : state.appoints) {
+			const auto schedule = appoint->getDoctor()->getAppoints();
+			if (std::ranges::find(schedule, appoint) == schedule.end())
+				throw BrokenLinkException(std::format("Appointment {} is missing in the schedule of doctor {} (ID {})", describe(*appoint), appoint->getDoctor()->getName(), appoint->getDoctor()->getID()));
+		}
 	}
 }
 
@@ -606,75 +710,12 @@ namespace storage {
 	}
 
 	void validate(const SystemState& state) {
-		checkUniqueIds(state.patients, "Patient");
-		checkUniqueIds(state.doctors, "Doctor");
-		checkUniqueIds(state.nurses, "Nurse");
-		for (const auto& appoint : state.appoints)
-			if (!appoint)
-				throw ObjectNotFoundException("Appointment list contains an empty element");
-
-		for (const auto& patient : state.patients)
-			checkPatient(*patient);
-		for (const auto& doctor : state.doctors)
-			checkDoctor(*doctor);
-		for (const auto& nurse : state.nurses)
-			checkNurse(*nurse);
-
-		std::unordered_set<const Appoint*> registered;
-		for (const auto& appoint : state.appoints) {
-			if (!registered.insert(appoint.get()).second)
-				throw InvalidDataException("appointment", describe(*appoint), "the same appointment is registered twice");
-			checkAppoint(*appoint);
-			const auto doctor = appoint->getDoctor();
-			if (!isListed(state.doctors, doctor))
-				throw BrokenLinkException(std::format("Appointment {} refers to a doctor that does not exist", describe(*appoint)));
-			if (appoint->hasPatient() && !isListed(state.patients, appoint->getPatient()))
-				throw BrokenLinkException(std::format("Appointment {} refers to a patient that does not exist", describe(*appoint)));
-		}
-
-		for (std::size_t i = 0; i < state.appoints.size(); ++i)
-			for (std::size_t j = i + 1; j < state.appoints.size(); ++j)
-				if (appointsOverlap(*state.appoints[i], { state.appoints[j] }))
-					throw AppointmentOverlapException(state.appoints[i]->getDoctor()->getName(), state.appoints[i]->getDate(), state.appoints[i]->getTime());
-
-		for (const auto& nurse : state.nurses)
-			if (nurse->hasDoctor() && !isListed(state.doctors, nurse->getDoctor()))
-				throw BrokenLinkException(std::format("Nurse {} (ID {}) refers to a doctor that does not exist", nurse->getName(), nurse->getID()));
-
-		// personal lists: every entry is registered, none is repeated
-		const auto checkOwnedList = [&](const Person& owner) {
-			std::unordered_set<const Appoint*> seen;
-			for (const auto& appoint : owner.getAppoints()) {
-				if (!appoint)
-					throw InvalidDataException("appointments", "null element", "the list contains an empty appointment");
-				if (!registered.contains(appoint.get()))
-					throw BrokenLinkException(std::format("{} {} (ID {}) has appointment {} that is not in the common list", owner.getType(), owner.getName(), owner.getID(), describe(*appoint)));
-				if (!seen.insert(appoint.get()).second)
-					throw InvalidDataException("appointments", describe(*appoint), std::format("repeated in the list of {} (ID {})", owner.getName(), owner.getID()));
-			}
-		};
-		for (const auto& doctor : state.doctors) {
-			checkOwnedList(*doctor);
-			for (const auto& appoint : doctor->getAppoints())
-				if (appoint->getDoctor() != doctor)
-					throw BrokenLinkException(std::format("Appointment {} is in the schedule of doctor {} (ID {}), but belongs to another doctor", describe(*appoint), doctor->getName(), doctor->getID()));
-		}
-		for (const auto& patient : state.patients) {
-			checkOwnedList(*patient);
-			for (const auto& appoint : patient->getAppoints())
-				if (appoint->getPatient() != patient)
-					throw BrokenLinkException(std::format("Appointment {} is in the list of patient {} (ID {}), but is booked by someone else", describe(*appoint), patient->getName(), patient->getID()));
-		}
-		for (const auto& nurse : state.nurses)
-			checkOwnedList(*nurse);
-
-		// every appointment is in the schedule of its doctor
-		for (const auto& appoint : state.appoints) {
-			const auto doctor = appoint->getDoctor();
-			const auto schedule = doctor->getAppoints();
-			if (std::ranges::find(schedule, appoint) == schedule.end())
-				throw BrokenLinkException(std::format("Appointment {} is missing in the schedule of doctor {} (ID {})", describe(*appoint), doctor->getName(), doctor->getID()));
-		}
+		checkEntities(state);
+		const Registered registered = checkAppoints(state);
+		checkNoOverlaps(state);
+		checkNurseLinks(state);
+		checkPersonalLists(state, registered);
+		checkSchedules(state);
 	}
 
 	void save(const SystemState& state, const fs::path& path) {
