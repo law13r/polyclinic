@@ -21,7 +21,7 @@
 #include "FileException.h"
 #include "CorruptedFileException.h"
 #include "InvalidOperationException.h"
-#include "incomparableAppointmentsException.h"
+#include "IncomparableAppointmentsException.h"
 
 namespace {
 	int readInt() {

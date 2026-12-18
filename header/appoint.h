@@ -2,7 +2,7 @@
 #include "lab.h"
 #include "patient.h"
 #include "doctor.h"
-#include "incomparableAppointmentsException.h"
+#include "IncomparableAppointmentsException.h"
 
 class Appoint {
 private:
